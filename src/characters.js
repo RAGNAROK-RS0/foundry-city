@@ -9,6 +9,7 @@
 // to override the idle pose for that frame; crew.update(dt, t) still plays the idle.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 const BONE_NAMES = [
@@ -30,6 +31,55 @@ const ARM_DOWN_R = -1.34;
 // +Y = up. All normalized bone nodes start with identity rotation, so every delta composes
 // directly on the shared root axes. src/activity.js authors walk/task poses in this frame.
 const ZERO = [0, 0, 0];
+
+
+// Gate D performance: one VRM carries 60-100 skinned mesh nodes, most of them same-material hair
+// strands sharing one skeleton. Merge SkinnedMeshes that share skeleton + material + bindMatrix
+// + parent + attribute layout into one drawable. Face/Body meshes with distinct materials or
+// material arrays are left untouched; no visual change, no expression/morph loss.
+function condenseSkinnedDrawables(root) {
+  if (!root) return { merged: 0, removed: 0 };
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.skeleton || !o.geometry || !o.parent) return;
+    if (Array.isArray(o.material) || !o.material) return;
+    if ((o.morphTargetInfluences && o.morphTargetInfluences.length) || Object.keys(o.geometry.morphAttributes || {}).length) return;
+    const g = o.geometry;
+    if (!g.index || !g.attributes.skinIndex || !g.attributes.skinWeight) return;
+    const attrKeys = Object.keys(g.attributes).sort().join(',');
+    const bm = o.bindMatrix.elements.map((v) => v.toFixed(4)).join(',');
+    const key = [o.skeleton.uuid, o.material.uuid, attrKeys, bm, o.parent.uuid, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0].join('|');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(o);
+  });
+  let merged = 0, removed = 0;
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const first = list[0];
+    const geos = [];
+    let ok = true;
+    for (const m of list) {
+      try { geos.push(m.geometry.clone()); } catch { ok = false; break; }
+    }
+    if (!ok) { for (const g of geos) g.dispose(); continue; }
+    let geo = null;
+    try { geo = mergeGeometries(geos, false); } catch { geo = null; }
+    for (const g of geos) g.dispose();
+    if (!geo) continue;
+    const mesh = new THREE.SkinnedMesh(geo, first.material);
+    mesh.name = `${first.name || 'skinned'}-condensed`;
+    mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
+    mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow;
+    mesh.frustumCulled = false; mesh.renderOrder = first.renderOrder;
+    mesh.bindMode = first.bindMode; mesh.bindMatrix.copy(first.bindMatrix); mesh.bindMatrixInverse.copy(first.bindMatrixInverse);
+    first.parent.add(mesh);
+    mesh.bind(first.skeleton, first.bindMatrix);
+    for (const m of list) { m.parent?.remove(m); try { m.geometry.dispose(); } catch { /* noop */ } removed++; }
+    merged += 1;
+  }
+  return { merged, removed };
+}
 
 function hashId(str) {
   let h = 2166136261;
@@ -63,6 +113,7 @@ export async function loadOperator(def, loader, base = '/') {
   // the manifest rotation_y values (and the front-facing plaza placement) consistent.
   VRMUtils.rotateVRM0(vrm);
   VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  const condensed = condenseSkinnedDrawables(vrm.scene);
 
   vrm.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -103,6 +154,7 @@ export async function loadOperator(def, loader, base = '/') {
     hasBlink: !!blinkExpr,
     hasIdle: Object.keys(bones).length > 0,
     seed,
+    condensed,
     phase: (seed % 6283) / 1000, // 0..6.28 rad
     blinkPeriod: 3.1 + ((seed >>> 3) % 17) / 10, // 3.1 .. 4.7 s
     blinkOffset: ((seed >>> 5) % 31) / 10, // 0 .. 3.0 s

@@ -11,7 +11,9 @@
 //   (openAmt == 0) so service lifting is never fought by a running device animation.
 // * Service Mode: parts with `serviceStage <= block.service.stage` lift to their manifest
 //   `exploded` position (original + explodeOffset) while block.service.active; the rest stay put.
-//   Opening/closing eases with a ~0.35 s time constant (instant when reducedMotion).
+//   Opening eases with a ~0.35 s time constant (instant when reducedMotion). Closing is blocking-aware:
+//   the device closes the highest open service stage first, then the next, exactly reversing the
+//   staged opening order instead of dropping every stage at once through its neighbours.
 // * No geometry is added; no materials are touched (main.js owns emissive pulse). dispose() restores
 //   the captured base transforms and clears internal state.
 
@@ -252,6 +254,10 @@ export function createCityDevices({ THREE, model, parts = [], reducedMotion = fa
     if (binding) animatedCount += 1;
   }
 
+  // Blocking-aware close order: when Service Mode stops, close one service stage at a time,
+  // highest stage first, so each closing path mirrors its collision-audited opening path.
+  const closingStage = new Map();
+
   const stats = {
     parts: list.length,
     animated: animatedCount,
@@ -301,12 +307,36 @@ export function createCityDevices({ THREE, model, parts = [], reducedMotion = fa
     lastT = Number.isFinite(t) ? t : lastT + step;
     const blocksState = (model && model.state && model.state.blocks) || {};
 
+    // Resolve per-part target open state for this frame. Active Service Mode follows the model's
+    // stage exactly; an inactive block closes its open stages in reverse order (stage 2 → 1 → 0).
+    const targets = new Map();
+    for (const id of blockIds) {
+      const bs = blocksState[id] || {};
+      const svc = bs.service || {};
+      const active = !!svc.active;
+      const arr = byBlock.get(id) || [];
+      if (active) {
+        closingStage.delete(id);
+        const stage = Math.round(num(svc.stage, 0));
+        for (const p of arr) targets.set(p, p.stage <= stage ? 1 : 0);
+        continue;
+      }
+      let st = closingStage.has(id) ? closingStage.get(id) : null;
+      if (st == null) {
+        const open = arr.filter((p) => p.open > 0.0005);
+        if (!open.length) {
+          for (const p of arr) targets.set(p, 0);
+          continue;
+        }
+        st = open.reduce((m, p) => Math.max(m, p.stage), 0);
+        closingStage.set(id, st);
+      }
+      for (const p of arr) targets.set(p, p.stage < st ? 1 : 0);
+    }
+
     for (const p of list) {
       const blk = blocksState[p.sector] || null;
-      const svc = blk && blk.service ? blk.service : null;
-      const active = !!(svc && svc.active);
-      const stage = num(svc && svc.stage, 0);
-      const targetOpen = active && p.stage <= stage ? 1 : 0;
+      const targetOpen = targets.get(p) ?? 0;
 
       // exponential ease toward the service target (~0.35 s time constant)
       if (reducedMotion) {
@@ -353,6 +383,16 @@ export function createCityDevices({ THREE, model, parts = [], reducedMotion = fa
         p.baseScale.y * (1 + (tgt.sy - 1) * amt),
         p.baseScale.z * (1 + (tgt.sz - 1) * amt),
       );
+    }
+
+    // Once every part of the current closing stage has settled, release the next lower stage.
+    for (const [id, st] of closingStage) {
+      const group = (byBlock.get(id) || []).filter((p) => p.stage === st);
+      if (group.length && group.every((p) => p.open <= 0.012)) {
+        for (const p of group) p.open = 0;
+        if (st <= 0) closingStage.delete(id);
+        else closingStage.set(id, st - 1);
+      }
     }
 
     refreshStats(blocksState);

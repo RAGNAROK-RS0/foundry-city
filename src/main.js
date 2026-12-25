@@ -6,18 +6,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createVrmLoader, loadOperator } from './characters.js';
 import { createCityModel } from './city-model.js';
 import { createCityActivity } from './activity.js';
 import { createCityDevices } from './devices.js';
+import { createAnvilStage } from './stage.js';
+import { LIGHT_TOKENS, DARK_TOKENS } from './stage-tokens.js';
 import { createFlowNetwork } from './flow.js';
 import { createSpace } from './space.js';
 import { createRealOps, normalizeLiveRoom } from './realops.js';
 import { createSkyBoard } from './skyboard.js';
 import { createOpsConsole } from './opsconsole.js';
 import { createPalette } from './palette.js';
+import { createLiveController, LIVE_ROOMS, ROOM_ORDER, TOTAL_LAMPS, STATION_LABEL } from './livewire.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -48,6 +50,12 @@ const dom = {
   dockAlert: $('#dock-alert'), dockAlertCount: $('#dock-alert-count'),
   btnIndexOpen: $('#btn-index-open'), btnInspectorOpen: $('#btn-inspector-open'), btnIndexClose: $('#btn-index-close'), btnInspectorClose: $('#btn-inspector-close'),
   btnSky: $('#btn-sky'), btnPalette: $('#btn-palette'), btnSkyMobile: $('#btn-sky-mobile'),
+  selectionPlate: $('#selection-plate'), selectionPlateName: $('#selection-plate-name'), selectionPlateSub: $('#selection-plate-sub'),
+  pocketTabs: $('#pocket-tabs'), pocketNote: $('#pocket-note'),
+  liveLayer: $('#live-layer'), livePanel: $('#live-panel'), sourceButtons: $$('#live-layer .source-switch [data-source]'),
+  sourceCurrent: $('#source-current'), sourceState: $('#source-state'), sourceSim: $('#source-sim'), sourceLamps: $('#source-lamps'), sourceWorking: $('#source-working'), sourceReplayNote: $('#source-replay-note'), sourceWatermark: $('#source-watermark'),
+  liveStateLabel: $('#live-state-label'), liveStale: $('#live-stale'), liveIdle: $('#live-idle'), liveMessage: $('#live-message'), wireLanes: $('#wire-lanes'),
+  replayDvr: $('#replay-dvr'), dvrRangeBtns: $$('#replay-dvr [data-dvr-range]'), dvrPlay: $('#dvr-play'), dvrScrub: $('#dvr-scrub'), dvrTime: $('#dvr-time'), dvrDisabled: $('#dvr-disabled'),
 };
 
 const REAL_OPS_TABS = ['overview', 'guardrails', 'gates', 'tokens', 'schedule', 'evals', 'missions', 'trace'];
@@ -108,13 +116,26 @@ const state = {
   lastSkyOpsTab: 'overview',
   consoleTick: 0,
   lastSkyRegion: null,
+  // Gate C live truth layer (SIM / LIVE / REPLAY)
+  perf: { lastDrawCalls: 0, lastTriangles: 0, lastFrameMs: 0, fps: 0, windowMs: 0, windowFrames: 0, samples: 0 },
+  live: null,
+  liveSource: 'sim',
+  pocket: 'city',
+  liveLaneSig: '',
+  // V4.1 ANVIL WORKS stage (Gate B)
+  stage: null,
+  stageTheme: new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark',
+  stageLights: null,
+  isolate: false,
+  flowVisible: false,
+  skyVisible: false,
 };
 
 // Camera rig framed for the six-block ring city on planet VELA-9 (R = 32, centre y = -32.6).
 // Phase E-2: wide-screen home pose zooms out 6% and lifts the aim so the ring/city sits lower,
 // opening clear upper-centre sky for a legible in-world sky board (mobile/portrait poses stay as framed).
-const RIG_HOME_POS = new THREE.Vector3(7.448, 28.433, 83.056);
-const RIG_HOME_TARGET = new THREE.Vector3(0.0, 6.621, -1.0);
+const RIG_HOME_POS = new THREE.Vector3(31.05, 35.95, 39.8); // Gate D quiet margins: ~60% frame stage
+const RIG_HOME_TARGET = new THREE.Vector3(0.0, 1.7, 0.0);
 const threeClock = new THREE.Clock();
 let renderer, scene, camera, controls, composer, bloomPass, bokehPass, selectionBox, model3d;
 
@@ -313,10 +334,10 @@ function cameraFovFor(aspect) {
 function homePose() {
   const aspect = camera?.aspect || (window.innerWidth / window.innerHeight);
   if (aspect < 0.85) {
-    return { pos: new THREE.Vector3(6.5, 23.0, 88.0), target: new THREE.Vector3(0.0, 0.6, -0.8) };
+    return { pos: new THREE.Vector3(7.5, 23.5, 82.5), target: new THREE.Vector3(0.0, 1.2, 0.0) };
   }
   if (aspect < 1.35) {
-    return { pos: new THREE.Vector3(5.5, 21.0, 70.0), target: new THREE.Vector3(0.0, 0.8, -0.5) };
+    return { pos: new THREE.Vector3(10.5, 25.0, 68.0), target: new THREE.Vector3(0.0, 1.5, 0.0) };
   }
   return { pos: RIG_HOME_POS.clone(), target: RIG_HOME_TARGET.clone() };
 }
@@ -326,6 +347,7 @@ function initScene() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.info.autoReset = false; // Gate C: sum draw calls across composer passes per frame, reset once at frame start
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
@@ -361,53 +383,55 @@ function initScene() {
   scene.environmentIntensity = 0.3;
   pmrem.dispose();
 
-  // low-key lighting sized for the 6-block ring (outer radius ~16.2 m)
-  scene.add(new THREE.HemisphereLight(0x6b7a90, 0x0b0e14, 0.62));
-  scene.add(new THREE.AmbientLight(0x586476, 0.26));
+  // V4.1 light rig — intensities/colours are themed by applyStageTheme (OPS PLATE / DARK FOUNDRY)
+  const hemi = new THREE.HemisphereLight(0x9fb0bd, 0x0d1216, 0.62);
+  const ambient = new THREE.AmbientLight(0x5d6975, 0.24);
+  scene.add(hemi, ambient);
 
-  const key = new THREE.DirectionalLight(0xfff2e2, 2.25);
-  key.position.set(-14.0, 22.0, 16.0);
-  key.target.position.set(0, 1.5, 0);
+  const key = new THREE.DirectionalLight(0xffead2, 2.15);
+  key.position.set(-14.0, 24.0, 16.0);
+  key.target.position.set(0, 2.2, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 0.5;
-  key.shadow.camera.far = 95;
-  key.shadow.camera.left = -22;
-  key.shadow.camera.right = 22;
-  key.shadow.camera.top = 22;
-  key.shadow.camera.bottom = -20;
+  key.shadow.camera.far = 110;
+  key.shadow.camera.left = -24;
+  key.shadow.camera.right = 24;
+  key.shadow.camera.top = 24;
+  key.shadow.camera.bottom = -22;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
   key.shadow.radius = 3;
+  // Gate C perf: the sun and the rig are static; freeze the 2048 shadow map instead of
+  // redrawing every caster through the shadow pass on every frame. Theme/stage changes
+  // request one refresh via applyStageTheme.
+  key.shadow.autoUpdate = false;
+  key.shadow.needsUpdate = true;
   scene.add(key, key.target);
 
-  const fill = new THREE.DirectionalLight(0x8aa0b8, 0.8);
+  const fill = new THREE.DirectionalLight(0xa8bccc, 0.58);
   fill.position.set(14.0, 8.0, 12.0);
   fill.target.position.set(0, 1.4, 0);
   scene.add(fill, fill.target);
 
-  const rim = new THREE.DirectionalLight(0xff3146, 1.15);
-  rim.position.set(1.5, 9.0, -16.0);
+  const rim = new THREE.DirectionalLight(0xc0d1dc, 0.72);
+  rim.position.set(1.5, 10.0, -18.0);
   rim.target.position.set(0, 2.0, 0);
   scene.add(rim, rim.target);
 
-  const cityWestFill = new THREE.DirectionalLight(0xd6deea, 0.72);
+  const cityWestFill = new THREE.DirectionalLight(0xcbd6de, 0.4);
   cityWestFill.position.set(-16.0, 8.0, 14.0);
   cityWestFill.target.position.set(-7.0, 1.2, 2.0);
   scene.add(cityWestFill, cityWestFill.target);
 
-  const crewFill = new THREE.DirectionalLight(0xe6efff, 0.95);
+  const crewFill = new THREE.DirectionalLight(0xdce7f2, 0.45);
   crewFill.position.set(1.0, 5.0, 14.0);
   crewFill.target.position.set(0.0, 1.2, 2.5);
   scene.add(crewFill, crewFill.target);
+  state.stageLights = { hemi, ambient, key, fill, rim, west: cityWestFill, crew: crewFill };
 
-  selectionBox = new THREE.Box3Helper(new THREE.Box3(), 0xff3146);
-  selectionBox.material.depthTest = false;
-  selectionBox.material.transparent = true;
-  selectionBox.material.opacity = 0.68;
-  selectionBox.visible = false;
-  selectionBox.renderOrder = 6;
-  scene.add(selectionBox);
+  // V4.1: selection is a machined deck collar on the stage, never a red Box3Helper cage.
+  selectionBox = null;
 
   // post-processing: restrained bloom + light depth of field + output pass
   composer = new EffectComposer(renderer);
@@ -415,10 +439,8 @@ function initScene() {
   composer.setSize(window.innerWidth, window.innerHeight);
   const renderPass = new RenderPass(scene, camera);
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.44, 0.88);
-  bokehPass = new BokehPass(scene, camera, { focus: 57, aperture: 0.0001, maxblur: 0.002 });
   composer.addPass(renderPass);
   composer.addPass(bloomPass);
-  composer.addPass(bokehPass);
   composer.addPass(new OutputPass());
 
   window.addEventListener('resize', onResize);
@@ -549,7 +571,7 @@ async function loadModel() {
   state.partByName = new Map(parts.map((p) => [p.name, p]));
   state.parts = [...parts];
   setupEmissivePulse();
-  setLoading(94, 'CALIBRATING CITY', 'Framing ring blocks on VELA-9 and wiring city ops…');
+  setLoading(94, 'CALIBRATING CITY', 'Framing the six stations on ANVIL WORKS and wiring city ops…');
 }
 
 // Red emissive strips/beacons breathe on the shared clock. Stage ambience only — no fake telemetry.
@@ -573,9 +595,180 @@ function setupEmissivePulse() {
   }
 }
 
+// ------------------------------------------------------------------ V4.1 ANVIL WORKS stage + themes + isolate
+const GLB_MATERIAL_LOOK = {
+  M_Basalt: ['lo', null, 0], M_DarkMetal: ['steelLo', null, 0], M_DishSteel: ['steelHi', null, 0],
+  M_Glass: ['coldLo', null, 0], M_Graphite: ['mid', null, 0], M_Hazard: ['hazard', null, 0],
+  M_Pad: ['lo2', null, 0], M_RedArmor: ['hi', null, 0], M_Rim: ['steel', null, 0],
+  M_Rubber: ['steelLo', null, 0], M_Steel: ['steelHi', null, 0], M_SteelDark: ['steel', null, 0],
+  M_Tile: ['lo2', null, 0],
+  M_Emissive_Amber: ['hazard', 'hazard', 0.55], M_Emissive_Cool: ['cold', 'cold', 0.35],
+  M_Emissive_Red: ['hazard', 'hazardLo', 0.34], M_Emissive_RedHot: ['hazard', 'hazard', 0.42],
+  M_Emissive_Teal: ['cold', 'cold', 0.32],
+};
+
+function mixHexTo(hex, targetHex, t) {
+  const a = parseInt(String(hex).replace('#', ''), 16), b = parseInt(String(targetHex).replace('#', ''), 16);
+  const ch = (sh) => Math.round((((a >> sh) & 255) + ((((b >> sh) & 255) - ((a >> sh) & 255)) * t))).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+
+function initPartLookRecords() {
+  for (const p of state.villageParts) {
+    for (const m of p.materials) {
+      if (!m || m.userData.v41Base) continue;
+      const entry = GLB_MATERIAL_LOOK[m.name] || ['mid', null, 0];
+      const baseIntensity = entry[2] || (m.emissive && m.emissive.getHex() ? (typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 1) : 0);
+      m.userData.v41Base = { colorKey: entry[0], emissiveKey: entry[1], baseIntensity, hasEmissive: !!entry[1] || !!(m.emissive && m.emissive.getHex()) };
+      m.userData.v41PulseBase = baseIntensity;
+    }
+  }
+}
+
+function applyPartLook() {
+  const stage = state.stage;
+  if (!stage) return;
+  const tk = stage.tokens();
+  const sel = state.selectedBlockId;
+  const dimMix = state.stageTheme === 'light' ? 0.54 : 0.5;
+  for (const p of state.villageParts) {
+    if (p.sector === 'city') { p.obj.visible = false; continue; }
+    const dim = !!(state.isolate && sel && p.sector !== sel);
+    for (const m of p.materials) {
+      const rec = m?.userData?.v41Base; if (!rec) continue;
+      const baseColor = tk[rec.colorKey] || tk.mid;
+      m.color.set(dim ? mixHexTo(baseColor, tk.lo2, dimMix) : baseColor);
+      if (m.emissive) {
+        if (rec.hasEmissive) {
+          const em = tk[rec.emissiveKey || 'accent'] || tk.accent;
+          m.emissive.set(dim ? mixHexTo(em, tk.lo2, 0.52) : em);
+        } else m.emissive.set('#000000');
+      }
+      m.userData.v41PulseBase = rec.hasEmissive ? rec.baseIntensity * (dim ? 0.5 : 1) : 0;
+      if (!rec.hasEmissive) m.emissiveIntensity = 0;
+    }
+  }
+}
+
+function applyStageTheme(name) {
+  const key = name === 'light' ? 'light' : 'dark';
+  state.stageTheme = key;
+  const stage = state.stage;
+  const tk = stage ? stage.setTheme(key) : (key === 'light' ? LIGHT_TOKENS : DARK_TOKENS);
+  if (scene) scene.background = new THREE.Color(tk.bg);
+  if (scene) scene.environmentIntensity = key === 'light' ? 0.26 : 0.22;
+  if (renderer) {
+    renderer.toneMappingExposure = key === 'light' ? 0.9 : 1.16;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const L = state.stageLights || {};
+  const setL = (l, color, intensity) => { if (!l) return; l.color.set(color); l.intensity = intensity; };
+  if (key === 'light') {
+    setL(L.hemi, '#fff8ec', 0.72); if (L.hemi) { L.hemi.groundColor.set('#9f9585'); }
+    setL(L.ambient, '#fff7eb', 0.24);
+    setL(L.key, '#fff1dd', 1.32); setL(L.fill, '#eef3f6', 0.34); setL(L.rim, '#f3ede2', 0.3);
+    setL(L.west, '#f4efe4', 0.22); setL(L.crew, '#fff8ea', 0.22);
+  } else {
+    setL(L.hemi, '#c0ced9', 1.0); if (L.hemi) { L.hemi.groundColor.set('#222b32'); }
+    setL(L.ambient, '#82909b', 0.4);
+    setL(L.key, '#ffead2', 1.8); setL(L.fill, '#b9cbd8', 0.86); setL(L.rim, '#c0d1dc', 0.68);
+    setL(L.west, '#cbd6de', 0.5); setL(L.crew, '#dce7f2', 0.54);
+  }
+  if (state.stageLights?.key) state.stageLights.key.shadow.needsUpdate = true;
+  if (bloomPass) {
+    bloomPass.strength = key === 'light' ? 0.07 : 0.14;
+    bloomPass.threshold = key === 'light' ? 0.95 : 0.9;
+    bloomPass.radius = 0.36;
+  }
+  // CSS custom properties: the same semantic slots feed the shell in both themes.
+  const root = document.documentElement;
+  root.dataset.theme = key;
+  const toRgb = (hex) => { const n = parseInt(hex.replace('#', ''), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
+  const css = root.style;
+  css.setProperty('--ink', tk.bg); css.setProperty('--ink-2', tk.paper);
+  css.setProperty('--panel', `rgba(${toRgb(tk.panel)}, ${key === 'light' ? 0.93 : 0.9})`);
+  css.setProperty('--panel-2', `rgba(${toRgb(tk.panelDeep)}, ${key === 'light' ? 0.9 : 0.82})`);
+  css.setProperty('--line', `rgba(${toRgb(tk.ink)}, ${key === 'light' ? 0.16 : 0.14})`);
+  css.setProperty('--line-strong', `rgba(${toRgb(tk.ink)}, ${key === 'light' ? 0.3 : 0.26})`);
+  css.setProperty('--text', tk.ink); css.setProperty('--muted', tk.mute); css.setProperty('--dim', tk.mute);
+  css.setProperty('--red', tk.accent); css.setProperty('--red-2', tk.accentHi);
+  css.setProperty('--amber', tk.hazard); css.setProperty('--teal', tk.cold); css.setProperty('--steel', tk.steelHi);
+  css.setProperty('--v41-live', tk.live || tk.cold || '#6fd8d6');
+  css.setProperty('--v41-bg', tk.bg); css.setProperty('--v41-face', tk.face); css.setProperty('--v41-lo', tk.lo); css.setProperty('--v41-mid', tk.mid); css.setProperty('--v41-select', tk.select); css.setProperty('--v41-accent', tk.accent); css.setProperty('--v41-accent-hi', tk.accentHi);
+  css.setProperty('--v41-glow', key === 'light' ? '0.12' : '0.24');
+  applyPartLook();
+  syncIsolateButton();
+}
+
+function initAnvilStage() {
+  if (state.stage || !state.model) return;
+  try {
+    if (state.space?.group) state.space.group.visible = false;
+    const skirt = scene?.getObjectByName?.('city-crown-skirt'); if (skirt) skirt.visible = false;
+    state.stage = createAnvilStage({
+      scene, model: state.model, parts: state.villageParts,
+      theme: state.stageTheme, reducedMotion: state.reduced,
+    });
+    initPartLookRecords();
+    applyStageTheme(state.stageTheme);
+    syncStageSelection();
+  } catch (err) {
+    console.error('[foundry-city] ANVIL WORKS stage init failed', err);
+    state.stage = null;
+  }
+}
+
+function syncStageSelection() {
+  if (!state.stage) return;
+  state.stage.setIsolate(state.isolate);
+  state.stage.setSelection(state.selectedBlockId || null);
+  applyPartLook();
+  syncIsolateButton();
+}
+
+function syncIsolateButton() {
+  const btn = dom.inspectorBody?.querySelector?.('[data-isolate-btn]');
+  if (!btn) return;
+  btn.classList.toggle('is-active', !!state.isolate);
+  btn.setAttribute('aria-pressed', state.isolate ? 'true' : 'false');
+  btn.textContent = state.isolate ? 'ISOLATE ON · I' : 'ISOLATE · SOLID DIM · I';
+  const arm = $('#app'); if (arm) arm.classList.toggle('is-isolate', !!state.isolate);
+  const plate = dom.selectionPlate;
+  if (plate) {
+    const id = state.selectedBlockId;
+    const mb = id ? blockState(id) : null;
+    if (!id || !mb || !state.stage) plate.hidden = true;
+    else {
+      plate.hidden = false;
+      const b = state.blocks.find((x) => x.id === id);
+      setText(dom.selectionPlateName, mb.label || b?.label || id);
+      const svc = mb.service?.active ? ` · SERVICE ${mb.service.stage}/${mb.service.maxStage}` : '';
+      setText(dom.selectionPlateSub, `${state.isolate ? 'ISOLATED · SOLID DIM' : 'SELECTED · COLLAR'}${svc}`);
+    }
+  }
+}
+
+function toggleIsolate(force) {
+  const next = force === undefined ? !state.isolate : !!force;
+  if (next && !state.selectedBlockId) {
+    const blk = state.blocks.find((b) => b.id === 'fab') || state.blocks[0];
+    if (blk) selectBlock(blk.id, { focus: false });
+  }
+  state.isolate = next;
+  syncStageSelection();
+  renderInspector();
+  refreshLiveUi(true);
+  return state.isolate;
+}
+
 // ------------------------------------------------------------------ city modules (devices + flow; model already exists)
 function initCityModules() {
   if (!state.model) return;
+  // Gate B default: the old in-world sky board and cyan flow overlay are not part of the
+  // matte ANVIL WORKS plate (Gate C replaces the truth layer). Buttons/palette still toggle them.
+  state.flowVisible = false;
+  state.skyVisible = false;
+  initAnvilStage();
   if (!state.devices) {
     try {
       state.devices = createCityDevices({ THREE, model: state.model, parts: state.villageParts, reducedMotion: state.reduced });
@@ -591,8 +784,8 @@ function initCityModules() {
         onSelectEdge: handleFlowEdgeSelect,
       });
       if (state.flow?.group && !state.flow.group.parent) scene.add(state.flow.group);
-      try { state.flow?.setVisible?.(true); } catch { /* noop */ }
-      state.flowVisible = state.flow?.isVisible ? !!state.flow.isVisible() : true;
+      try { state.flow?.setVisible?.(false); } catch { /* noop */ }
+      state.flowVisible = false;
     } catch (err) {
       console.error('[foundry-city] flow init failed', err);
       state.flow = null;
@@ -608,7 +801,7 @@ function initCityModules() {
         onOpenConsole: (tab = 'city', opts = {}) => openSkyConsole(tab, opts),
       });
       if (state.skyboard?.group && !state.skyboard.group.parent) scene.add(state.skyboard.group);
-      try { state.skyboard?.setVisible?.(state.skyVisible !== false); } catch { /* noop */ }
+      try { state.skyboard?.setVisible?.(false); } catch { /* noop */ }
       state.skyMobileHidden = null;
       syncSkyResponsive();
       try { state.skyboard?.setMode?.(state.skyMode || 'city'); } catch { /* noop */ }
@@ -647,6 +840,7 @@ function onRealOpsChange() {
     warnOnce('realops-view', 'real ops view failed', err);
     return;
   }
+  if (state.live) { try { state.live.refresh(); } catch (err) { warnOnce('live-refresh', 'live layer refresh failed', err); } }
   try { updateChrome(); } catch (err) { warnOnce('chrome-realops', 'chrome update failed', err); }
   try { updateFleetPanel(); } catch (err) { warnOnce('fleet-panel', 'fleet rail refresh failed', err); }
   if (state.inspectorKey === 'overview' || state.inspectorKey === '') {
@@ -1282,12 +1476,14 @@ function goHome(duration = 1.1) {
   state.selectedFleet = null;
   state.selectionBounds = null;
   state.view = 'overview';
+  state.isolate = false;
   try { state.flow?.setSelectedEdge?.(null); } catch { /* noop */ }
   if (selectionBox) selectionBox.visible = false;
   setRailTab('fleet');
   updateViewStrip();
   renderSystemsSelection();
   renderInspector();
+  syncStageSelection();
   syncSkyboardSelection();
   const pose = homePose();
   tweenCamera(pose.pos, pose.target, state.reduced ? 0 : duration);
@@ -1331,6 +1527,7 @@ function selectBlock(id, { focus = true, duration } = {}) {
   renderSystemsSelection();
   renderInspector();
   refreshLiveUi(true);
+  syncStageSelection();
   syncSkyboardSelection();
   if (focus) frameBlock(block, state.reduced ? 0 : (duration ?? 1.05));
 }
@@ -1358,6 +1555,7 @@ function selectAgent(id, { focus = true, duration } = {}) {
   renderSystemsSelection();
   renderInspector();
   refreshLiveUi(true);
+  syncStageSelection();
   syncSkyboardSelection();
   if (!focus) return;
   const d = state.reduced ? 0 : (duration ?? 1.05);
@@ -1419,6 +1617,7 @@ function clearEdgeSelection() {
   try { state.flow?.setSelectedEdge?.(null); } catch { /* noop */ }
   renderInspector();
   refreshLiveUi(true);
+  syncStageSelection();
   syncSkyboardSelection();
 }
 
@@ -1430,12 +1629,14 @@ function clearSelection() {
   state.selectedFleet = null;
   state.selectionBounds = null;
   state.view = 'overview';
+  state.isolate = false;
   setRailTab('fleet');
   try { state.flow?.setSelectedEdge?.(null); } catch { /* noop */ }
   if (selectionBox) selectionBox.visible = false;
   updateViewStrip();
   renderSystemsSelection();
   renderInspector();
+  syncStageSelection();
   refreshLiveUi(true);
   syncSkyboardSelection();
 }
@@ -1616,6 +1817,7 @@ function selectFleetRoom(key, { openDrawer = true } = {}) {
   state.selected = null;
   state.selectionBounds = null;
   state.view = 'overview';
+  state.isolate = false;
   try { state.flow?.setSelectedEdge?.(null); } catch { /* noop */ }
   if (selectionBox) selectionBox.visible = false;
   setRailTab('fleet');
@@ -1623,6 +1825,7 @@ function selectFleetRoom(key, { openDrawer = true } = {}) {
   renderSystemsSelection();
   renderInspector();
   refreshLiveUi(true);
+  syncStageSelection();
   syncSkyboardSelection();
   if (openDrawer && window.innerWidth <= 900) {
     dom.indexPanel.classList.remove('is-open');
@@ -1642,6 +1845,7 @@ function selectFleetSeat(roomKey, seatId, { openDrawer = true } = {}) {
   state.selected = null;
   state.selectionBounds = null;
   state.view = 'overview';
+  state.isolate = false;
   try { state.flow?.setSelectedEdge?.(null); } catch { /* noop */ }
   if (selectionBox) selectionBox.visible = false;
   setRailTab('fleet');
@@ -1649,6 +1853,7 @@ function selectFleetSeat(roomKey, seatId, { openDrawer = true } = {}) {
   renderSystemsSelection();
   renderInspector();
   refreshLiveUi(true);
+  syncStageSelection();
   syncSkyboardSelection();
   if (openDrawer && window.innerWidth <= 900) {
     dom.indexPanel.classList.remove('is-open');
@@ -1819,7 +2024,7 @@ function overviewRealSectionHtml() {
       <div class="fleet-offline" data-real-offline>
         <p class="section-label">FLEET OFFLINE · NO REAL DATA</p>
         <p class="fleet-offline-title">FLEET OFFLINE</p>
-        <p class="insp-note">No local Hermes fleet API is reachable at 127.0.0.1:8791 and no baked snapshot is installed. No rooms, seats, sessions or tokens are shown. <strong>CITY OPS · SIM</strong> still runs in the browser on VELA-9; start the read-only local API and refresh, or generate a local snapshot with <code>npm run snapshot</code>.</p>
+        <p class="insp-note">No local Hermes fleet API is reachable at 127.0.0.1:8791 and no baked snapshot is installed. No rooms, seats, sessions or tokens are shown. <strong>CITY OPS · SIM</strong> still runs in the browser on the ANVIL WORKS rig; start the read-only local API and refresh, or generate a local snapshot with <code>npm run snapshot</code>.</p>
       </div>
     `;
   }
@@ -2198,6 +2403,10 @@ function buildBlockInspector(id) {
       <button type="button" class="btn act-btn" data-action="service-step" data-block="${esc(id)}" data-svc-btn="step" hidden>STEP STAGE</button>
       <button type="button" class="btn act-btn" data-action="service-close" data-block="${esc(id)}" data-svc-btn="close" hidden>CLOSE SERVICE</button>
     </div>
+    <p class="section-label">INSPECT · SOLID ISOLATE</p>
+    <div class="action-grid" role="group" aria-label="Isolate station">
+      <button type="button" class="btn act-btn" data-action="isolate-toggle" data-isolate-btn aria-pressed="${state.isolate ? 'true' : 'false'}">${state.isolate ? 'ISOLATE ON · I' : 'ISOLATE · SOLID DIM · I'}</button>
+    </div>
     <p class="section-label">CITY OPS · SIM CREW HERE</p>
     <div class="chip-row" id="blk-agents"></div>
     <p class="section-label" data-label="block-alerts">ALERTS · THIS BLOCK</p>
@@ -2441,6 +2650,7 @@ function liveBlockInspector(id) {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.disabled = !!svc.active;
   });
+  syncIsolateButton();
   const openBtn = root.querySelector('[data-svc-btn="open"]');
   const stepBtn = root.querySelector('[data-svc-btn="step"]');
   const closeBtn = root.querySelector('[data-svc-btn="close"]');
@@ -2536,6 +2746,7 @@ function handleInspectorAction(action, el) {
     case 'service-open': if (blockId) modelCall('startService', blockId); break;
     case 'service-step': if (blockId) modelCall('advanceService', blockId); break;
     case 'service-close': if (blockId) modelCall('closeService', blockId); break;
+    case 'isolate-toggle': toggleIsolate(); return;
     case 'hold': if (agentId) modelCall('holdAgent', agentId); break;
     case 'resume': if (agentId) modelCall('resumeAgent', agentId); break;
     case 'dispatch': {
@@ -2641,7 +2852,7 @@ function refreshWorldClockDom() {
   if (dom.wcCycle) dom.wcCycle.textContent = `CYCLE ${cyclePct != null ? `${cyclePct}%` : '--'}`;
   if (dom.wcSolar) dom.wcSolar.textContent = solarPct != null ? String(solarPct) : '--';
   if (dom.wcPeriod) dom.wcPeriod.textContent = `GEN ${gen != null ? Number(gen).toFixed(1) : '--'} · LOOP ${periodLabel}`;
-  if (dom.dockEnv) dom.dockEnv.textContent = `VELA-9 · DAY ${dayPct != null ? `${dayPct}%` : '--'} · SOLAR ${solarPct != null ? `${solarPct}%` : '--'}`;
+  if (dom.dockEnv) dom.dockEnv.textContent = `ANVIL WORKS · DAY ${dayPct != null ? `${dayPct}%` : '--'} · SOLAR ${solarPct != null ? `${solarPct}%` : '--'}`;
 
   const ec = document.getElementById('env-cycle');
   if (ec) ec.textContent = cyclePct != null ? `${cyclePct}%` : '--';
@@ -2725,6 +2936,295 @@ function togglePipeline() {
   modelCall('setPipelineRunning', !running);
   refreshLiveUi(true);
   return !running;
+}
+
+// ------------------------------------------------------------------ Gate C: live truth layer (SIM / LIVE / REPLAY)
+function fmtReplayClock(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n)) return '--:--:--';
+  try { return new Date(n * 1000).toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  catch { return '--:--:--'; }
+}
+
+function liveContextForController() {
+  const ro = state.realops;
+  const st = ro?.state || {};
+  const mode = st.mode || state.data?.mode || 'offline';
+  let sse = st.sse || 'off';
+  if (mode === 'live' && sse === 'off') sse = st.transport === 'polling' ? 'polling' : (st.live ? 'live' : sse);
+  return {
+    mode, sse, transport: st.transport || null, live: !!st.live,
+    lastSuccessAt: st.lastSuccessAt || null, lastError: st.lastError || null,
+    fleet: fleetSnapshot(), replay: st.replay || {},
+  };
+}
+
+function ensureReplayLoaded(range) {
+  const ro = state.realops;
+  if (!ro || ro.state?.mode !== 'live') return false;
+  const rp = ro.state.replay || {};
+  const r = Number(range) || Number(rp.range) || 900;
+  if (rp.loading) return false;
+  if (rp.loadedRange === r && Array.isArray(rp.events) && !rp.error) {
+    try { ro.setReplayMode?.('archive'); } catch { /* noop */ }
+    return true;
+  }
+  try { ro.setReplayRange?.(r); return true; } catch { return false; }
+}
+
+function setLiveReplayRange(range) {
+  const ro = state.realops;
+  if (!ro || ro.state?.mode !== 'live') return false;
+  const r = Number(range) === 3600 ? 3600 : 900;
+  try { ro.setReplayRange?.(r); } catch { return false; }
+  state.live?.refresh?.();
+  return true;
+}
+
+function toggleLiveReplayPlay() {
+  const ro = state.realops;
+  if (!ro || ro.state?.mode !== 'live') return false;
+  const rp = ro.state.replay || {};
+  if (rp.loadedRange !== rp.range || !Array.isArray(rp.events) || !rp.events.length) {
+    ensureReplayLoaded(rp.range || 900);
+    return false;
+  }
+  try { const playing = ro.toggleReplayPlaying?.(); state.live?.refresh?.(); return !!playing; } catch { return false; }
+}
+
+function scrubLiveReplay(value) {
+  const ro = state.realops;
+  if (!ro || ro.state?.mode !== 'live') return false;
+  const rp = ro.state.replay || {};
+  if (rp.loadedRange !== rp.range) return false;
+  try { ro.setReplayPlayhead?.(Number(value)); state.live?.refresh?.(); return true; } catch { return false; }
+}
+
+function setLiveSource(src) {
+  const want = src === 'live' || src === 'replay' ? src : 'sim';
+  if (want === 'replay') {
+    if (state.realops?.state?.mode !== 'live') return false;
+    ensureReplayLoaded();
+  } else {
+    try { state.realops?.setReplayMode?.('live'); } catch { /* noop */ }
+  }
+  const ok = state.live ? state.live.setSource(want) : false;
+  if (ok) {
+    state.liveSource = want;
+    renderLiveUi(state.live.snapshot());
+    if (want === 'replay') ensureReplayLoaded();
+    if (window.innerWidth <= 900) setPocket(want === 'sim' ? 'city' : 'wire');
+  }
+  return ok;
+}
+
+function focusLiveEvent({ room, seat, station } = {}) {
+  const fleet = fleetSnapshot();
+  const rm = (fleet.rooms || []).find((r) => r.key === room);
+  const seatExists = !!(seat && rm && (rm.members || []).some((m) => (m.id || m.name) === seat));
+  if (seatExists) selectFleetSeat(room, seat, { openDrawer: false });
+  const blk = state.blocks.find((b) => b.id === station);
+  if (blk) {
+    if (!seatExists) selectBlock(station, { focus: false });
+    frameBlock(blk, state.reduced ? 0 : 1.05);
+  }
+  return { room: room || null, seat: seat || null, station: station || null, seatSelected: seatExists };
+}
+
+function onLiveRowClick(ev) {
+  const row = ev.target?.closest?.('[data-live-row]');
+  if (!row) return;
+  focusLiveEvent({ room: row.dataset.room, seat: row.dataset.seat, station: row.dataset.station });
+}
+
+function onDvrClick(ev) {
+  const btn = ev.target?.closest?.('button');
+  if (!btn) return;
+  if (btn.dataset.dvrRange) { setLiveReplayRange(Number(btn.dataset.dvrRange)); return; }
+  if (btn.id === 'dvr-play') toggleLiveReplayPlay();
+}
+
+function onDvrScrub() {
+  if (!dom.dvrScrub) return;
+  scrubLiveReplay(Number(dom.dvrScrub.value));
+}
+
+function updateTallyBoard() {
+  const st = state.stage;
+  if (!st?.setTally) return;
+  const mode = state.realops?.state?.mode || state.data?.mode || 'offline';
+  const f = fleetSnapshot(); const c = f.counts || {};
+  if (mode === 'offline') {
+    st.setTally({ label: 'FLEET OFFLINE', cells: [['LIVE', 'OFF'], ['SEATS', '—'], ['WORKING', '—'], ['REPLAY', '—']] });
+  } else if (mode === 'snapshot') {
+    st.setTally({ label: 'SNAPSHOT · NOT LIVE', cells: [['WORKING', `${c.working ?? '—'}/${c.seats ?? '—'}`], ['SESSIONS', c.sessions ?? '—'], ['TOKENS', fmtCompact(c.tokens ?? 0)], ['GATES', c.pendingGates ?? '—']] });
+  } else {
+    st.setTally({ label: 'REAL LEDGER · READ-ONLY', cells: [['WORKING', `${c.working ?? '—'}/${c.seats ?? '—'}`], ['SESSIONS', c.sessions ?? '—'], ['TOKENS', fmtCompact(c.tokens ?? 0)], ['GATES', c.pendingGates ?? '—']] });
+  }
+}
+
+function renderLiveUi(snap) {
+  if (!snap || !dom.liveLayer) return;
+  try { updateTallyBoard(); } catch { /* tally is cosmetic ledger; never break live UI */ }
+  const mode = state.realops?.state?.mode || state.data?.mode || 'offline';
+  const replayAllowed = mode === 'live';
+  dom.liveLayer.dataset.source = snap.source;
+  dom.liveLayer.dataset.status = snap.status;
+  const replayBtn = dom.sourceButtons?.find((b) => b.dataset.source === 'replay');
+  for (const btn of dom.sourceButtons || []) {
+    const src = btn.dataset.source;
+    const active = src === snap.source;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    const disabled = src === 'replay' && !replayAllowed;
+    btn.disabled = disabled;
+    btn.title = disabled
+      ? (mode === 'snapshot' ? 'REPLAY disabled · snapshot source' : 'REPLAY disabled · FLEET OFFLINE')
+      : `Switch truth source to ${String(src).toUpperCase()}`;
+  }
+  setText(dom.sourceCurrent, String(snap.source || 'sim').toUpperCase());
+  setText(dom.sourceState, snap.label || '');
+  const simRunning = !!modelState()?.pipeline?.running;
+  setText(dom.sourceSim, `SIM FORGE · ${simRunning ? 'RUNNING' : 'PAUSED'}`);
+  if (snap.source === 'live') {
+    if (snap.status === 'offline') { setText(dom.sourceLamps, 'SEAT LAMPS 0 / 18'); setText(dom.sourceWorking, 'FLEET OFFLINE'); }
+    else if (snap.status === 'snapshot') { setText(dom.sourceLamps, 'SEAT LAMPS 0 / 18'); setText(dom.sourceWorking, 'SNAPSHOT · NOT LIVE'); }
+    else { setText(dom.sourceLamps, `SEAT LAMPS ${snap.litCount} / ${TOTAL_LAMPS}`); setText(dom.sourceWorking, `WORKING ${snap.workingCount == null ? '—' : snap.workingCount} / ${TOTAL_LAMPS}`); }
+  } else if (snap.source === 'replay') {
+    setText(dom.sourceLamps, `SEAT LAMPS ${snap.litCount} / ${TOTAL_LAMPS}`);
+    setText(dom.sourceWorking, snap.replay?.enabled ? `REPLAY ACTIVE ${snap.litCount} / ${TOTAL_LAMPS}` : 'REPLAY —');
+  } else {
+    setText(dom.sourceLamps, 'SEAT LAMPS OFF · SIM');
+    setText(dom.sourceWorking, mode === 'offline' ? 'FLEET OFFLINE' : (mode === 'snapshot' ? 'SNAPSHOT · NOT LIVE' : 'SIM · LIVE LAYER OFF'));
+  }
+  if (dom.sourceReplayNote) {
+    const note = replayAllowed ? '' : (mode === 'snapshot' ? 'REPLAY DISABLED · SNAPSHOT' : 'REPLAY DISABLED · OFFLINE');
+    dom.sourceReplayNote.hidden = !note; setText(dom.sourceReplayNote, note);
+  }
+  if (dom.sourceWatermark) setText(dom.sourceWatermark, snap.source === 'sim' ? 'SIM' : (snap.source === 'live' ? 'LIVE' : 'REPLAY'));
+  if (replayBtn) replayBtn.title = replayAllowed ? 'Switch truth source to REPLAY' : (mode === 'snapshot' ? 'REPLAY disabled · snapshot source' : 'REPLAY disabled · FLEET OFFLINE');
+  dom.livePanel.hidden = snap.source === 'sim';
+  if (snap.source === 'sim') return;
+  const playing = snap.source === 'replay' && snap.replay?.playing;
+  setText(dom.liveStateLabel, `${snap.label || ''}${playing ? ' · PLAYING' : ''}`);
+  if (dom.liveStale) {
+    dom.liveStale.hidden = !snap.stale;
+    setText(dom.liveStale, snap.stale ? 'STALE · SSE dropped — showing last read only, polling for live data' : '');
+  }
+  const showLanes = (snap.source === 'live' && ['live', 'poll', 'stale'].includes(snap.status)) || (snap.source === 'replay' && !!snap.replay?.enabled);
+  if (dom.wireLanes) dom.wireLanes.hidden = !showLanes;
+  if (dom.liveIdle) { dom.liveIdle.hidden = !snap.idleText; setText(dom.liveIdle, snap.idleText || ''); }
+  if (dom.liveMessage) { dom.liveMessage.hidden = !snap.message; setText(dom.liveMessage, snap.message || ''); }
+  if (dom.replayDvr) {
+    dom.replayDvr.hidden = snap.source !== 'replay';
+    if (snap.source === 'replay') {
+      const rp = snap.replay || {};
+      for (const btn of dom.dvrRangeBtns || []) {
+        const r = Number(btn.dataset.dvrRange);
+        btn.classList.toggle('is-active', rp.range === r);
+        btn.disabled = !rp.available || !!rp.loading;
+      }
+      if (dom.dvrPlay) { dom.dvrPlay.disabled = !rp.enabled; setText(dom.dvrPlay, rp.playing ? 'PAUSE' : 'PLAY'); }
+      if (dom.dvrScrub) {
+        dom.dvrScrub.disabled = !rp.enabled;
+        if (rp.enabled && rp.from != null && rp.to != null && rp.to > rp.from) {
+          const min = String(rp.from), max = String(rp.to), step = String(Math.max(0.01, (rp.to - rp.from) / 500));
+          if (dom.dvrScrub.min !== min) dom.dvrScrub.min = min;
+          if (dom.dvrScrub.max !== max) dom.dvrScrub.max = max;
+          if (dom.dvrScrub.step !== step) dom.dvrScrub.step = step;
+          dom.dvrScrub.value = String(rp.playhead ?? rp.to);
+        } else { dom.dvrScrub.min = '0'; dom.dvrScrub.max = '1'; dom.dvrScrub.value = '0'; }
+      }
+      if (dom.dvrTime) {
+        const txt = rp.available
+          ? (rp.error ? 'REPLAY UNAVAILABLE' : rp.loading ? 'LOADING…' : (rp.enabled ? `${fmtReplayClock(rp.playhead)} / ${fmtReplayClock(rp.to)} · ${rp.rangeLabel}` : `NOT LOADED · ${rp.rangeLabel}`))
+          : rp.statusText || 'REPLAY DISABLED';
+        setText(dom.dvrTime, txt);
+      }
+      if (dom.dvrDisabled) {
+        const dis = !rp.available || rp.error;
+        dom.dvrDisabled.hidden = !dis;
+        setText(dom.dvrDisabled, rp.error ? 'REPLAY UNAVAILABLE' : (rp.available ? '' : (rp.statusText || 'REPLAY DISABLED')));
+      }
+    }
+  }
+  if (showLanes && dom.wireLanes) {
+    const sig = snap.source + '|' + snap.lanes.map((l) => l.key + ':' + l.rows.map((r) => `${r.id}:${r.pulse}`).join(',')).join(';');
+    if (sig !== state.liveLaneSig) {
+      state.liveLaneSig = sig;
+      for (const lane of snap.lanes) {
+        const col = dom.wireLanes.querySelector(`[data-lane="${lane.key}"]`);
+        if (!col) continue;
+        const count = col.querySelector('[data-lane-count]');
+        if (count) setText(count, String(lane.rows.length));
+        const rowsEl = col.querySelector('[data-lane-rows]');
+        if (!rowsEl) continue;
+        rowsEl.innerHTML = lane.rows.length ? lane.rows.map((r) => (
+          `<button type="button" class="wire-row" role="listitem" data-live-row data-room="${esc(r.room)}" data-seat="${esc(r.seatId || '')}" data-station="${esc(r.station)}" title="${esc(`${r.clock} · ${r.seatName} · ${r.tool} · ${r.kind} → ${STATION_LABEL[r.station] || r.station}`)}" aria-label="Focus ${esc(r.seatName)} · ${esc(r.tool)} · ${esc(r.kind)} at ${esc(STATION_LABEL[r.station] || r.station)}" style="--pulse:${esc(String(r.pulse))}">` +
+            `<i class="wire-pulse" aria-hidden="true"></i><span class="w-clock">${esc(r.clock)}</span><span class="w-seat">${esc(r.seatName)}</span><span class="w-tool">${esc(r.tool)}</span><span class="w-kind">${esc(r.kind)}</span></button>`
+        )).join('') : '<p class="wire-empty">—</p>';
+      }
+    }
+  }
+}
+
+function setPocket(mode) {
+  const want = mode === 'fleet' || mode === 'wire' ? mode : 'city';
+  state.pocket = want;
+  for (const b of $$('.pocket-tab')) {
+    const on = b.dataset.pocket === want;
+    b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  if (want === 'fleet') {
+    dom.inspector?.classList.remove('is-open');
+    dom.indexPanel?.classList.add('is-open');
+  } else {
+    dom.indexPanel?.classList.remove('is-open');
+    if (want === 'city') dom.inspector?.classList.remove('is-open');
+  }
+  if (want === 'wire') {
+    dom.liveLayer?.classList.add('pocket-wire');
+    if (dom.pocketNote) {
+      if (state.liveSource === 'sim') { dom.pocketNote.hidden = false; dom.pocketNote.textContent = 'SIM source · no live layer — choose LIVE or REPLAY for Live Wire.'; }
+      else dom.pocketNote.hidden = true;
+    }
+  } else {
+    dom.liveLayer?.classList.remove('pocket-wire');
+    if (dom.pocketNote) dom.pocketNote.hidden = true;
+  }
+  return want;
+}
+
+function initLiveLayer() {
+  if (!dom.liveLayer || state.live) return;
+  try {
+    state.live = createLiveController({
+      getContext: liveContextForController,
+      stage: state.stage,
+      onChange: (snap) => { try { renderLiveUi(snap); } catch (err) { warnOnce('live-ui', 'live UI render failed', err); } },
+    });
+    for (const btn of dom.sourceButtons || []) btn.addEventListener('click', () => setLiveSource(btn.dataset.source));
+    for (const btn of $$('.pocket-tab')) btn.addEventListener('click', () => setPocket(btn.dataset.pocket));
+    if (dom.wireLanes) dom.wireLanes.addEventListener('click', onLiveRowClick);
+    if (dom.replayDvr) dom.replayDvr.addEventListener('click', onDvrClick);
+    if (dom.dvrScrub) {
+      dom.dvrScrub.addEventListener('input', onDvrScrub);
+      dom.dvrScrub.addEventListener('change', onDvrScrub);
+    }
+    const q = new URLSearchParams(location.search).get('source');
+    let initial = q === 'live' || q === 'replay' ? q : 'sim';
+    if (initial === 'replay' && state.realops?.state?.mode !== 'live') initial = 'sim';
+    if (initial === 'replay') ensureReplayLoaded();
+    const ok = state.live.setSource(initial);
+    state.liveSource = ok ? initial : state.live.snapshot().source;
+    if (ok && initial === 'replay') ensureReplayLoaded();
+    renderLiveUi(state.live.snapshot());
+    updateTallyBoard();
+    setPocket(state.liveSource === 'sim' ? 'city' : 'wire');
+  } catch (err) {
+    console.error('[foundry-city] live layer init failed', err);
+    state.live = null;
+  }
 }
 
 // ------------------------------------------------------------------ UI rendering (chrome)
@@ -2924,6 +3424,8 @@ function bindUi() {
       setFx(!state.fx);
     } else if (ev.key === 'l' || ev.key === 'L') {
       toggleFlow();
+    } else if ((ev.key === 'i' || ev.key === 'I') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      toggleIsolate();
     } else if ((ev.key === ' ' || ev.code === 'Space') && !onButton && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
       ev.preventDefault();
       togglePipeline();
@@ -2954,23 +3456,13 @@ function setFx(on) {
 }
 
 // ------------------------------------------------------------------ render loop
-function updateSelectionBox() {
-  let box = null;
-  if (state.selectedBlockId) box = state.selectionBounds;
-  else if (state.selectedAgentId) {
-    const rec = crewRecordFor(state.selectedAgentId);
-    if (rec) box = operatorBox(rec);
-  }
-  if (box && !box.isEmpty()) {
-    selectionBox.box.copy(box);
-    selectionBox.visible = true;
-  } else {
-    selectionBox.visible = false;
-  }
-}
+// V4.1: selection is drawn by the stage's machined deck collar; no red Box3Helper cage.
+function updateSelectionBox() { /* collar is positioned by syncStageSelection() on selection change */ }
 
 function animate() {
   requestAnimationFrame(animate);
+  const frameStart = performance.now();
+  if (renderer) renderer.info.reset();
   const dt = threeClock.getDelta();
   const t = threeClock.elapsedTime;
 
@@ -2981,7 +3473,8 @@ function animate() {
 
   if (!state.reduced) {
     for (const pm of state.pulse) {
-      pm.m.emissiveIntensity = Math.max(0, pm.base * (1 + pm.amp * Math.sin(t * pm.speed + pm.phase)));
+      const pbase = pm.m.userData?.v41PulseBase ?? pm.base;
+      pm.m.emissiveIntensity = Math.max(0, pbase * (1 + pm.amp * Math.sin(t * pm.speed + pm.phase)));
     }
   }
 
@@ -3009,8 +3502,14 @@ function animate() {
   if (state.realops) {
     try { state.realops.tick(simDt); } catch (err) { warnOnce('realops-tick', 'real ops tick failed', err); }
   }
+  if (state.live) {
+    try { state.live.tick(dt); } catch (err) { warnOnce('live-tick', 'live layer tick failed', err); }
+  }
   if (state.skyboard) {
     try { state.skyboard.update(dt, t); } catch (err) { warnOnce('skyboard-update', 'sky board update failed', err); }
+  }
+  if (state.stage) {
+    try { state.stage.update(simDt, simT); } catch (err) { warnOnce('stage-update', 'stage update failed', err); }
   }
 
   updateSelectionBox();
@@ -3026,10 +3525,17 @@ function animate() {
     }
   }
 
-  if (bokehPass) bokehPass.uniforms.focus.value = camera.position.distanceTo(controls.target);
-
   if (state.fx) composer.render();
   else renderer.render(scene, camera);
+
+  // Gate C perf: total draw calls across every renderer pass in this frame (not just the last post pass)
+  const frameEnd = performance.now();
+  const P = state.perf;
+  P.lastDrawCalls = renderer.info.render.calls;
+  P.lastTriangles = renderer.info.render.triangles;
+  P.lastFrameMs = frameEnd - frameStart;
+  P.windowMs += dt * 1000; P.windowFrames += 1; P.samples += 1;
+  if (P.windowMs >= 1000) { P.fps = P.windowFrames * 1000 / P.windowMs; P.lastWindowMs = P.windowMs; P.lastWindowFrames = P.windowFrames; P.windowMs = 0; P.windowFrames = 0; }
 }
 
 function skyboardRegionScreen(id) {
@@ -3131,6 +3637,15 @@ function buildPublicApi() {
     selectEdge: (id) => { selectEdge(id); return state.selectedEdge; },
     toggleFlow,
     togglePipeline,
+    toggleIsolate,
+    setIsolate: (on) => toggleIsolate(on),
+    setTheme: (name) => applyStageTheme(name),
+    setSource: (src) => setLiveSource(src),
+    liveRefresh: () => { try { updateChrome(); updateFleetPanel(); state.live?.refresh?.(); } catch { /* noop */ } return state.live ? state.live.snapshot() : null; },
+    setLiveReplayRange: (range) => setLiveReplayRange(range),
+    toggleLiveReplayPlay: () => toggleLiveReplayPlay(),
+    scrubLiveReplay: (value) => scrubLiveReplay(value),
+    focusLiveEvent: (spec) => focusLiveEvent(spec || {}),
   };
   return {
     state,
@@ -3140,8 +3655,21 @@ function buildPublicApi() {
     get devices() { return state.devices; },
     get realops() { return state.realops; },
     get skyboard() { return state.skyboard; },
+    get stage() { return state.stage; },
+    get isolate() { return state.isolate; },
+    get stageTheme() { return state.stageTheme; },
     get skyConsole() { return state.skyConsole; },
     get palette() { return state.palette; },
+    get live() { return state.live ? state.live.snapshot() : null; },
+    get liveSource() { return state.liveSource || 'sim'; },
+    setLiveSource: (src) => setLiveSource(src),
+    liveRefresh: () => { try { updateChrome(); updateFleetPanel(); state.live?.refresh?.(); } catch { /* noop */ } return state.live ? state.live.snapshot() : null; },
+    focusLiveEvent: (spec) => focusLiveEvent(spec || {}),
+    perfStats: () => {
+      let meshes = 0, instanced = 0, visibleMeshes = 0;
+      if (scene) scene.traverse((o) => { if (o.isInstancedMesh) { instanced += 1; if (o.visible) visibleMeshes += 1; } else if (o.isMesh) { meshes += 1; if (o.visible) visibleMeshes += 1; } });
+      return { ...state.perf, meshes, instanced, visibleMeshes, geometries: renderer?.info?.memory?.geometries ?? null, textures: renderer?.info?.memory?.textures ?? null, pixelRatio: renderer?.getPixelRatio?.() ?? null, fx: !!state.fx, dpr: window.devicePixelRatio };
+    },
     skyboardRegionScreen,
     skyboardPickAt,
     clickSkyRegion,
@@ -3217,6 +3745,7 @@ async function boot() {
     bindUi();
     buildSystemsPanel();
     buildFleetPanel();
+    initLiveLayer();
     setRailTab('fleet');
     updateChrome();
     updateViewStrip();

@@ -3,16 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="color-scheme" content="light dark" />
   <title>Foundry City — Live Ops</title>
-  <meta name="description" content="Live ops shell for Foundry City: a ring-city of six working blocks on planet VELA-9 with hold/dispatch operators, block modes, per-block Service Mode, pipeline edges and a real Orbital Foundry snapshot." />
+  <meta name="description" content="Live ops shell for Foundry City: ANVIL WORKS: six working stations on a load-bearing ring around a bottom-pour crucible with hold/dispatch operators, block modes, per-block Service Mode, pipeline edges and a real Orbital Foundry snapshot." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050607'/%3E%3Cpath d='M14 46V18h10l8 13 8-13h10v28H40V31l-8 12-8-12v15z' fill='%23ff3146'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/v41.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="stage" aria-label="3D view of Foundry City on planet VELA-9"></canvas>
+    <canvas id="stage" aria-label="3D view of Foundry City ANVIL WORKS"></canvas>
     <div class="stage-grade" aria-hidden="true"></div>
+    <div id="selection-plate" hidden aria-live="polite">
+      <span class="sp-fig">FIG 01 · ANVIL WORKS</span>
+      <strong id="selection-plate-name">STATION</strong>
+      <span class="sp-sub" id="selection-plate-sub">SELECTED</span>
+    </div>
 
     <header class="topbar">
       <div class="brand">
@@ -71,6 +77,49 @@
       <button type="button" class="btn btn-ghost" id="btn-sky-mobile">Sky Ops</button>
     </div>
 
+    <section id="live-layer" class="live-layer" data-source="sim" data-status="sim" aria-label="Live truth layer">
+      <div class="source-bar" role="group" aria-label="Truth source selector">
+        <div class="source-head">
+          <span class="eyebrow">TRUTH SOURCE</span>
+          <div class="source-switch" role="tablist" aria-label="Source selector SIM LIVE REPLAY">
+            <button type="button" role="tab" class="is-active" data-source="sim" aria-selected="true">SIM</button>
+            <button type="button" role="tab" data-source="live" aria-selected="false">LIVE</button>
+            <button type="button" role="tab" data-source="replay" aria-selected="false">REPLAY</button>
+          </div>
+        </div>
+        <div class="source-truth" aria-live="polite">
+          <strong id="source-current">SIM</strong>
+          <span id="source-state" class="source-state">SIM · CITY MODEL</span>
+          <span id="source-sim" class="source-sim">SIM FORGE · RUNNING</span>
+          <span id="source-lamps" class="source-lamps">SEAT LAMPS OFF · SIM</span>
+          <span id="source-working" class="source-working">WORKING —</span>
+          <span id="source-replay-note" class="source-replay-note" hidden></span>
+        </div>
+        <span id="source-watermark" class="source-watermark" aria-hidden="true">SIM</span>
+      </div>
+      <section id="live-panel" class="live-panel" aria-label="Live Wire ticker and replay DVR" hidden>
+        <header class="live-head">
+          <div class="live-title"><span class="eyebrow">LIVE WIRE · 3 LANES</span><strong id="live-state-label">LIVE · SSE LIVE</strong></div>
+          <div class="live-stale" id="live-stale" hidden></div>
+          <div class="replay-dvr" id="replay-dvr" hidden>
+            <button type="button" class="dvr-btn" data-dvr-range="900">15m</button>
+            <button type="button" class="dvr-btn" data-dvr-range="3600">1h</button>
+            <button type="button" class="dvr-btn" id="dvr-play">PLAY</button>
+            <input type="range" id="dvr-scrub" min="0" max="1" step="0.01" value="0" aria-label="Replay scrub" />
+            <span class="dvr-time" id="dvr-time">--:--:-- / --:--:--</span>
+            <span class="dvr-disabled" id="dvr-disabled" hidden></span>
+          </div>
+        </header>
+        <p class="live-idle" id="live-idle" hidden></p>
+        <p class="live-message" id="live-message" hidden></p>
+        <div class="wire-lanes" id="wire-lanes" role="list" aria-label="Live Wire ticker lanes">
+          <div class="wire-lane" data-lane="discovery"><header><strong>DISCOVERY</strong><span data-lane-count>0</span></header><div class="wire-rows" data-lane-rows></div></div>
+          <div class="wire-lane" data-lane="build"><header><strong>BUILD</strong><span data-lane-count>0</span></header><div class="wire-rows" data-lane-rows></div></div>
+          <div class="wire-lane" data-lane="launch"><header><strong>LAUNCH</strong><span data-lane-count>0</span></header><div class="wire-rows" data-lane-rows></div></div>
+        </div>
+      </section>
+    </section>
+
     <aside class="panel index-panel" id="index-panel" aria-label="Ops rail">
       <div class="panel-head">
         <p class="eyebrow" id="rail-eyebrow">OPS RAIL</p>
@@ -98,6 +147,13 @@
       <button type="button" class="panel-close" id="btn-inspector-close">Close</button>
     </aside>
 
+    <nav class="pocket-tabs" id="pocket-tabs" role="tablist" aria-label="Pocket operations">
+      <button type="button" role="tab" class="pocket-tab is-active" data-pocket="city" aria-selected="true">City</button>
+      <button type="button" role="tab" class="pocket-tab" data-pocket="fleet" aria-selected="false">Fleet</button>
+      <button type="button" role="tab" class="pocket-tab" data-pocket="wire" aria-selected="false">Wire</button>
+    </nav>
+    <div class="pocket-note" id="pocket-note" hidden></div>
+
     <footer class="ops-dock" id="ops-dock" aria-label="Ops status">
       <div class="ops-readouts">
         <div class="ops-cell">
@@ -123,7 +179,7 @@
         <div class="ops-city">
           <p class="eyebrow">CITY OPS · SIM</p>
           <p class="ops-city-line" id="dock-city">LOADING SIM</p>
-          <p class="ops-sub" id="dock-env">ENV CLOCK · VELA-9</p>
+          <p class="ops-sub" id="dock-env">ENV CLOCK · ANVIL WORKS</p>
         </div>
       </div>
       <div class="ops-actions">
