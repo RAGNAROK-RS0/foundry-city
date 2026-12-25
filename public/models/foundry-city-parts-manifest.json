@@ -1,0 +1,2383 @@
+{
+  "schema": "foundry-city-parts/2",
+  "coordinate_system": "three-y-up-meters",
+  "generated_at": "2026-12-24T19:33:46Z",
+  "source_snapshot": "public/data/foundry-snapshot.json",
+  "model": {
+    "file": "models/foundry-city.glb",
+    "raw": "model-src/foundry-city.raw.glb",
+    "node_count": 90,
+    "material_count": 18,
+    "materials": [
+      "M_Basalt",
+      "M_DarkMetal",
+      "M_DishSteel",
+      "M_Emissive_Amber",
+      "M_Emissive_Cool",
+      "M_Emissive_Red",
+      "M_Emissive_RedHot",
+      "M_Emissive_Teal",
+      "M_Glass",
+      "M_Graphite",
+      "M_Hazard",
+      "M_Pad",
+      "M_RedArmor",
+      "M_Rim",
+      "M_Rubber",
+      "M_Steel",
+      "M_SteelDark",
+      "M_Tile"
+    ],
+    "pulse_materials": [
+      "M_Emissive_Red",
+      "M_Emissive_RedHot"
+    ]
+  },
+  "part_count": 90,
+  "sector_counts": {
+    "city": 8,
+    "core": 21,
+    "power": 15,
+    "comms": 12,
+    "fab": 15,
+    "gate": 9,
+    "depot": 10
+  },
+  "city": {
+    "crown_radius": 16.2,
+    "block_ring_radius": 11.0,
+    "hub_radius": 2.1
+  },
+  "sectors": [
+    {
+      "id": "gate",
+      "label": "Gate & Watch",
+      "center": [
+        0.0,
+        0.0,
+        11.0
+      ],
+      "radius": 4.4,
+      "owner_agent": "shibu",
+      "ports": [
+        {
+          "id": "gate_in_depot",
+          "label": "CARGO IN",
+          "pos": [
+            3.8,
+            1.2,
+            11.0
+          ],
+          "dir": [
+            1,
+            0,
+            0
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "gate_out_fab",
+          "label": "RETURN OUT",
+          "pos": [
+            -3.85,
+            1.25,
+            11.0
+          ],
+          "dir": [
+            -1,
+            0,
+            0
+          ],
+          "flow": "out"
+        }
+      ]
+    },
+    {
+      "id": "depot",
+      "label": "Depot & Relay",
+      "center": [
+        9.53,
+        0.0,
+        5.5
+      ],
+      "radius": 4.4,
+      "owner_agent": "darkness-shibu",
+      "ports": [
+        {
+          "id": "depot_in_comms",
+          "label": "RELAY IN",
+          "pos": [
+            11.43,
+            1.2,
+            2.209
+          ],
+          "dir": [
+            0.5,
+            0,
+            -0.866
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "depot_out_gate",
+          "label": "CARGO OUT",
+          "pos": [
+            7.655,
+            1.3,
+            8.7475
+          ],
+          "dir": [
+            -0.5,
+            0,
+            0.866
+          ],
+          "flow": "out"
+        }
+      ]
+    },
+    {
+      "id": "comms",
+      "label": "Comms Spire",
+      "center": [
+        9.53,
+        0.0,
+        -5.5
+      ],
+      "radius": 4.0,
+      "owner_agent": "fumiriya",
+      "ports": [
+        {
+          "id": "comms_in_core",
+          "label": "UPLINK IN",
+          "pos": [
+            7.63,
+            1.2,
+            -8.791
+          ],
+          "dir": [
+            -0.5,
+            0,
+            -0.866
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "comms_out_depot",
+          "label": "RELAY OUT",
+          "pos": [
+            11.38,
+            1.3,
+            -2.296
+          ],
+          "dir": [
+            0.5,
+            0,
+            0.866
+          ],
+          "flow": "out"
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Core Citadel",
+      "center": [
+        0.0,
+        0.0,
+        -11.0
+      ],
+      "radius": 4.6,
+      "owner_agent": "shino",
+      "ports": [
+        {
+          "id": "core_in_power",
+          "label": "CHARGE IN",
+          "pos": [
+            -3.85,
+            1.2,
+            -12.2
+          ],
+          "dir": [
+            -1,
+            0,
+            0
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "core_out_comms",
+          "label": "UPLINK OUT",
+          "pos": [
+            3.95,
+            1.2,
+            -12.2
+          ],
+          "dir": [
+            1,
+            0,
+            0
+          ],
+          "flow": "out"
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "label": "Power & Coolant",
+      "center": [
+        -9.53,
+        0.0,
+        -5.5
+      ],
+      "radius": 4.2,
+      "owner_agent": "vita",
+      "ports": [
+        {
+          "id": "power_in_fab",
+          "label": "KIT IN",
+          "pos": [
+            -11.405,
+            1.2,
+            -2.2525
+          ],
+          "dir": [
+            -0.5,
+            0,
+            0.866
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "power_out_core",
+          "label": "CHARGE OUT",
+          "pos": [
+            -7.63,
+            1.3,
+            -8.791
+          ],
+          "dir": [
+            0.5,
+            0,
+            -0.866
+          ],
+          "flow": "out"
+        }
+      ]
+    },
+    {
+      "id": "fab",
+      "label": "Fab Works",
+      "center": [
+        -9.53,
+        0.0,
+        5.5
+      ],
+      "radius": 4.4,
+      "owner_agent": "victoria-rubin",
+      "ports": [
+        {
+          "id": "fab_in_gate",
+          "label": "KIT IN",
+          "pos": [
+            -7.655,
+            1.2,
+            8.7475
+          ],
+          "dir": [
+            0.5,
+            0,
+            0.866
+          ],
+          "flow": "in"
+        },
+        {
+          "id": "fab_out_power",
+          "label": "KIT OUT",
+          "pos": [
+            -11.455,
+            1.3,
+            2.166
+          ],
+          "dir": [
+            -0.5,
+            0,
+            -0.866
+          ],
+          "flow": "out"
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "name": "city_crown",
+      "label": "City Crown",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_crown",
+      "original": [
+        0.0,
+        -0.05,
+        -0.0
+      ],
+      "explodeOffset": [
+        0,
+        -0.35,
+        0
+      ],
+      "exploded": [
+        0.0,
+        -0.4,
+        0.0
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_hub",
+      "label": "Relay Hub",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_hub",
+      "original": [
+        0,
+        0.02,
+        0
+      ],
+      "explodeOffset": [
+        0,
+        0.4,
+        0
+      ],
+      "exploded": [
+        0,
+        0.42,
+        0
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "city_bridge_gate",
+      "label": "Gate Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_gate",
+      "original": [
+        0.0,
+        0.02,
+        5.0
+      ],
+      "explodeOffset": [
+        0.0,
+        0.15,
+        0.25
+      ],
+      "exploded": [
+        0.0,
+        0.17,
+        5.25
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_bridge_depot",
+      "label": "Depot Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_depot",
+      "original": [
+        4.3301,
+        0.02,
+        2.5
+      ],
+      "explodeOffset": [
+        0.2165,
+        0.15,
+        0.125
+      ],
+      "exploded": [
+        4.5466,
+        0.17,
+        2.625
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_bridge_comms",
+      "label": "Comms Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_comms",
+      "original": [
+        4.3301,
+        0.02,
+        -2.5
+      ],
+      "explodeOffset": [
+        0.2165,
+        0.15,
+        -0.125
+      ],
+      "exploded": [
+        4.5466,
+        0.17,
+        -2.625
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_bridge_core",
+      "label": "Core Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_core",
+      "original": [
+        0.0,
+        0.02,
+        -5.0
+      ],
+      "explodeOffset": [
+        0.0,
+        0.15,
+        -0.25
+      ],
+      "exploded": [
+        0.0,
+        0.17,
+        -5.25
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_bridge_power",
+      "label": "Power Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_power",
+      "original": [
+        -4.3301,
+        0.02,
+        -2.5
+      ],
+      "explodeOffset": [
+        -0.2165,
+        0.15,
+        -0.125
+      ],
+      "exploded": [
+        -4.5466,
+        0.17,
+        -2.625
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "city_bridge_fab",
+      "label": "Fab Bridge",
+      "category": "structure",
+      "sector": "city",
+      "role": "city_bridge_fab",
+      "original": [
+        -4.3301,
+        0.02,
+        2.5
+      ],
+      "explodeOffset": [
+        -0.2165,
+        0.15,
+        0.125
+      ],
+      "exploded": [
+        -4.5466,
+        0.17,
+        2.625
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "core_terrace",
+      "label": "Core Terrace",
+      "category": "structure",
+      "sector": "core",
+      "role": "core_terrace",
+      "original": [
+        0,
+        0,
+        -11
+      ],
+      "explodeOffset": [
+        0.0,
+        0.12,
+        -0.18
+      ],
+      "exploded": [
+        0.0,
+        0.12,
+        -11.18
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "power_terrace",
+      "label": "Power Terrace",
+      "category": "structure",
+      "sector": "power",
+      "role": "power_terrace",
+      "original": [
+        -9.53,
+        0,
+        -5.5
+      ],
+      "explodeOffset": [
+        -0.1559,
+        0.12,
+        -0.09
+      ],
+      "exploded": [
+        -9.6859,
+        0.12,
+        -5.59
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "comms_terrace",
+      "label": "Comms Terrace",
+      "category": "structure",
+      "sector": "comms",
+      "role": "comms_terrace",
+      "original": [
+        9.53,
+        0,
+        -5.5
+      ],
+      "explodeOffset": [
+        0.1559,
+        0.12,
+        -0.09
+      ],
+      "exploded": [
+        9.6859,
+        0.12,
+        -5.59
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_terrace",
+      "label": "Fab Terrace",
+      "category": "structure",
+      "sector": "fab",
+      "role": "fab_terrace",
+      "original": [
+        -9.53,
+        0,
+        5.5
+      ],
+      "explodeOffset": [
+        -0.1559,
+        0.12,
+        0.09
+      ],
+      "exploded": [
+        -9.6859,
+        0.12,
+        5.59
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "gate_terrace",
+      "label": "Gate Terrace",
+      "category": "structure",
+      "sector": "gate",
+      "role": "gate_terrace",
+      "original": [
+        0,
+        0,
+        11
+      ],
+      "explodeOffset": [
+        0.0,
+        0.12,
+        0.18
+      ],
+      "exploded": [
+        0.0,
+        0.12,
+        11.18
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "depot_terrace",
+      "label": "Depot Terrace",
+      "category": "structure",
+      "sector": "depot",
+      "role": "depot_terrace",
+      "original": [
+        9.53,
+        0,
+        5.5
+      ],
+      "explodeOffset": [
+        0.1559,
+        0.12,
+        0.09
+      ],
+      "exploded": [
+        9.6859,
+        0.12,
+        5.59
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_Hull",
+      "label": "Bunker Hull",
+      "category": "structure",
+      "sector": "core",
+      "role": "shell",
+      "original": [
+        0.14,
+        0.55,
+        -10.4
+      ],
+      "explodeOffset": [
+        0.0,
+        -0.0725,
+        -0.0
+      ],
+      "exploded": [
+        0.14,
+        0.4775,
+        -10.4
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_RoofHatch",
+      "label": "Roof Hatch",
+      "category": "system",
+      "sector": "core",
+      "role": "hatch",
+      "original": [
+        -1.11,
+        2.22,
+        -10.4
+      ],
+      "explodeOffset": [
+        0.0,
+        2.175,
+        -0.116
+      ],
+      "exploded": [
+        -1.11,
+        4.395,
+        -10.516
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_TowerCap",
+      "label": "Tower Cap",
+      "category": "system",
+      "sector": "core",
+      "role": "tower_cap",
+      "original": [
+        1.99,
+        4.55,
+        -9.65
+      ],
+      "explodeOffset": [
+        -0.0,
+        2.1025,
+        0.0725
+      ],
+      "exploded": [
+        1.99,
+        6.6525,
+        -9.5775
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_Core",
+      "label": "Core Reactor",
+      "category": "system",
+      "sector": "core",
+      "role": "core",
+      "original": [
+        -1.11,
+        1.18,
+        -10.4
+      ],
+      "explodeOffset": [
+        0.0,
+        1.566,
+        -0.0
+      ],
+      "exploded": [
+        -1.11,
+        2.746,
+        -10.4
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "Bunker_CoreRings",
+      "label": "Core Rings",
+      "category": "system",
+      "sector": "core",
+      "role": "core_rings",
+      "original": [
+        -1.11,
+        1.3,
+        -10.4
+      ],
+      "explodeOffset": [
+        0.0,
+        2.349,
+        -0.899
+      ],
+      "exploded": [
+        -1.11,
+        3.649,
+        -11.299
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "Bunker_PowerCell",
+      "label": "Power Cell Bank",
+      "category": "system",
+      "sector": "core",
+      "role": "power_cell",
+      "original": [
+        -2.94,
+        0.82,
+        -10.45
+      ],
+      "explodeOffset": [
+        -1.6675,
+        0.261,
+        -0.0
+      ],
+      "exploded": [
+        -4.6075,
+        1.081,
+        -10.45
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_PowerCellA",
+      "label": "Power Cell A",
+      "category": "system",
+      "sector": "core",
+      "role": "power_cell_a",
+      "original": [
+        -2.94,
+        0.78,
+        -10.71
+      ],
+      "explodeOffset": [
+        -2.001,
+        0.754,
+        -0.899
+      ],
+      "exploded": [
+        -4.941,
+        1.534,
+        -11.609
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_PowerCellB",
+      "label": "Power Cell B",
+      "category": "system",
+      "sector": "core",
+      "role": "power_cell_b",
+      "original": [
+        -2.94,
+        0.78,
+        -10.19
+      ],
+      "explodeOffset": [
+        -2.001,
+        1.276,
+        0.899
+      ],
+      "exploded": [
+        -4.941,
+        2.056,
+        -9.291
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_CommsArray",
+      "label": "Comms Mast",
+      "category": "system",
+      "sector": "core",
+      "role": "comms",
+      "original": [
+        1.99,
+        5.55,
+        -9.65
+      ],
+      "explodeOffset": [
+        -0.0,
+        1.3775,
+        0.174
+      ],
+      "exploded": [
+        1.99,
+        6.9275,
+        -9.476
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_CommsDish",
+      "label": "Comms Dish",
+      "category": "system",
+      "sector": "core",
+      "role": "comms_dish",
+      "original": [
+        1.99,
+        6.0,
+        -9.65
+      ],
+      "explodeOffset": [
+        0.7975,
+        1.8125,
+        -0.87
+      ],
+      "exploded": [
+        2.7875,
+        7.8125,
+        -10.52
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "Bunker_CommsBlade",
+      "label": "Blade Antennas",
+      "category": "system",
+      "sector": "core",
+      "role": "comms_blade",
+      "original": [
+        2.29,
+        5.75,
+        -9.35
+      ],
+      "explodeOffset": [
+        0.725,
+        2.2475,
+        0.464
+      ],
+      "exploded": [
+        3.015,
+        7.9975,
+        -8.886
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_Counter",
+      "label": "Service Counter",
+      "category": "system",
+      "sector": "core",
+      "role": "counter",
+      "original": [
+        -1.28,
+        0.95,
+        -11.75
+      ],
+      "explodeOffset": [
+        0.0,
+        0.116,
+        -1.595
+      ],
+      "exploded": [
+        -1.28,
+        1.066,
+        -13.345
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_Shutter",
+      "label": "Roll Shutter",
+      "category": "system",
+      "sector": "core",
+      "role": "shutter",
+      "original": [
+        -1.34,
+        1.5,
+        -11.64
+      ],
+      "explodeOffset": [
+        0.0,
+        0.725,
+        -2.494
+      ],
+      "exploded": [
+        -1.34,
+        2.225,
+        -14.134
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_Canopy",
+      "label": "Armored Canopy",
+      "category": "structure",
+      "sector": "core",
+      "role": "canopy",
+      "original": [
+        0.59,
+        2.35,
+        -12.05
+      ],
+      "explodeOffset": [
+        0.116,
+        1.3775,
+        -0.7975
+      ],
+      "exploded": [
+        0.706,
+        3.7275,
+        -12.8475
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_CanopyFrame",
+      "label": "Canopy Frame",
+      "category": "structure",
+      "sector": "core",
+      "role": "canopy_frame",
+      "original": [
+        -0.06,
+        1.15,
+        -13.18
+      ],
+      "explodeOffset": [
+        0.116,
+        1.073,
+        -0.957
+      ],
+      "exploded": [
+        0.056,
+        2.223,
+        -14.137
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_CanopyWings",
+      "label": "Canopy Wing Panels",
+      "category": "structure",
+      "sector": "core",
+      "role": "canopy_wings",
+      "original": [
+        -0.06,
+        2.38,
+        -12.45
+      ],
+      "explodeOffset": [
+        0.174,
+        2.61,
+        -0.899
+      ],
+      "exploded": [
+        0.114,
+        4.99,
+        -13.349
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_VentStack",
+      "label": "Exhaust Stack",
+      "category": "system",
+      "sector": "core",
+      "role": "vent_stack",
+      "original": [
+        2.79,
+        1.05,
+        -11.15
+      ],
+      "explodeOffset": [
+        1.2325,
+        0.725,
+        -0.145
+      ],
+      "exploded": [
+        4.0225,
+        1.775,
+        -11.295
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_VentCap",
+      "label": "Exhaust Cap",
+      "category": "system",
+      "sector": "core",
+      "role": "vent_cap",
+      "original": [
+        2.82,
+        2.2,
+        -11.21
+      ],
+      "explodeOffset": [
+        1.2325,
+        1.334,
+        -0.145
+      ],
+      "exploded": [
+        4.0525,
+        3.534,
+        -11.355
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Bunker_CableRig",
+      "label": "Cable Harness",
+      "category": "system",
+      "sector": "core",
+      "role": "cable_rig",
+      "original": [
+        -0.21,
+        2.85,
+        -10.65
+      ],
+      "explodeOffset": [
+        0.0,
+        1.015,
+        -0.609
+      ],
+      "exploded": [
+        -0.21,
+        3.865,
+        -11.259
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "Bunker_CableTray",
+      "label": "Cable Tray",
+      "category": "system",
+      "sector": "core",
+      "role": "cable_tray",
+      "original": [
+        0.02,
+        2.4,
+        -11.27
+      ],
+      "explodeOffset": [
+        0.0,
+        2.349,
+        -1.131
+      ],
+      "exploded": [
+        0.02,
+        4.749,
+        -12.401
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "power_chiller",
+      "label": "Coolant Chiller",
+      "category": "structure",
+      "sector": "power",
+      "role": "power_chiller",
+      "original": [
+        -7.9805,
+        1.2,
+        -6.6838
+      ],
+      "explodeOffset": [
+        0.2549,
+        0.45,
+        -0.1415
+      ],
+      "exploded": [
+        -7.7256,
+        1.65,
+        -6.8253
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "power_tank_a",
+      "label": "Coolant Tank A",
+      "category": "system",
+      "sector": "power",
+      "role": "power_tank_a",
+      "original": [
+        -9.5452,
+        0.9,
+        -7.9337
+      ],
+      "explodeOffset": [
+        0.5366,
+        0.9,
+        -0.7294
+      ],
+      "exploded": [
+        -9.0086,
+        1.8,
+        -8.6631
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_tank_b",
+      "label": "Coolant Tank B",
+      "category": "system",
+      "sector": "power",
+      "role": "power_tank_b",
+      "original": [
+        -10.1202,
+        0.9,
+        -6.9377
+      ],
+      "explodeOffset": [
+        -0.4745,
+        1.25,
+        -0.6781
+      ],
+      "exploded": [
+        -10.5947,
+        2.15,
+        -7.6158
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_tank_c",
+      "label": "Buffer Tank C",
+      "category": "system",
+      "sector": "power",
+      "role": "power_tank_c",
+      "original": [
+        -10.1522,
+        0.8,
+        -4.7623
+      ],
+      "explodeOffset": [
+        0.5397,
+        0.95,
+        -0.0348
+      ],
+      "exploded": [
+        -9.6125,
+        1.75,
+        -4.7971
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_pump",
+      "label": "Pump Skid",
+      "category": "system",
+      "sector": "power",
+      "role": "power_pump",
+      "original": [
+        -10.7076,
+        0.45,
+        -5.6603
+      ],
+      "explodeOffset": [
+        -0.5196,
+        0.9,
+        -0.3
+      ],
+      "exploded": [
+        -11.2272,
+        1.35,
+        -5.9603
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_turbine",
+      "label": "Turbine Housing",
+      "category": "system",
+      "sector": "power",
+      "role": "power_turbine",
+      "original": [
+        -9.0122,
+        0.66,
+        -4.7969
+      ],
+      "explodeOffset": [
+        0.2964,
+        1.2,
+        0.2866
+      ],
+      "exploded": [
+        -8.7158,
+        1.86,
+        -4.5103
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_valves",
+      "label": "Valve Manifold",
+      "category": "system",
+      "sector": "power",
+      "role": "power_valves",
+      "original": [
+        -9.4851,
+        0.4,
+        -6.3978
+      ],
+      "explodeOffset": [
+        -0.0232,
+        1.3,
+        -0.3598
+      ],
+      "exploded": [
+        -9.5083,
+        1.7,
+        -6.7576
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_substation",
+      "label": "Power Substation",
+      "category": "structure",
+      "sector": "power",
+      "role": "power_substation",
+      "original": [
+        -11.4643,
+        0.85,
+        -4.2496
+      ],
+      "explodeOffset": [
+        0.0461,
+        0.32,
+        -0.3198
+      ],
+      "exploded": [
+        -11.4182,
+        1.17,
+        -4.5694
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "power_transformer",
+      "label": "Step-Down Transformer",
+      "category": "system",
+      "sector": "power",
+      "role": "power_transformer",
+      "original": [
+        -10.6333,
+        0.5,
+        -3.689
+      ],
+      "explodeOffset": [
+        -0.9513,
+        0.55,
+        0.5477
+      ],
+      "exploded": [
+        -11.5846,
+        1.05,
+        -3.1413
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_vent",
+      "label": "Exhaust Vent Stack",
+      "category": "system",
+      "sector": "power",
+      "role": "power_vent",
+      "original": [
+        -9.7939,
+        1.5,
+        -3.3429
+      ],
+      "explodeOffset": [
+        0.1098,
+        1.4,
+        0.4098
+      ],
+      "exploded": [
+        -9.6841,
+        2.9,
+        -2.9331
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "power_pipe_a",
+      "label": "Coolant Pipe A",
+      "category": "system",
+      "sector": "power",
+      "role": "power_pipe_a",
+      "original": [
+        -9.4452,
+        1.15,
+        -8.1069
+      ],
+      "explodeOffset": [
+        0.1505,
+        1.6,
+        -1.7606
+      ],
+      "exploded": [
+        -9.2947,
+        2.75,
+        -9.8675
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_pipe_b",
+      "label": "Coolant Pipe B",
+      "category": "system",
+      "sector": "power",
+      "role": "power_pipe_b",
+      "original": [
+        -9.9947,
+        0.95,
+        -5.5951
+      ],
+      "explodeOffset": [
+        -0.9245,
+        1.35,
+        0.1013
+      ],
+      "exploded": [
+        -10.9192,
+        2.3,
+        -5.4938
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_pipe_c",
+      "label": "Charge Bus Pipe",
+      "category": "system",
+      "sector": "power",
+      "role": "power_pipe_c",
+      "original": [
+        -9.1243,
+        1.15,
+        -3.3028
+      ],
+      "explodeOffset": [
+        -1.0794,
+        2.25,
+        0.0696
+      ],
+      "exploded": [
+        -10.2037,
+        3.4,
+        -3.2332
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "power_control",
+      "label": "Control Box",
+      "category": "village",
+      "sector": "power",
+      "role": "power_control",
+      "original": [
+        -11.1839,
+        0.55,
+        -5.9353
+      ],
+      "explodeOffset": [
+        -0.8196,
+        0.45,
+        0.2196
+      ],
+      "exploded": [
+        -12.0035,
+        1.0,
+        -5.7157
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "comms_tower_base",
+      "label": "Uplink Base",
+      "category": "structure",
+      "sector": "comms",
+      "role": "comms_tower_base",
+      "original": [
+        9.2702,
+        0.6,
+        -5.35
+      ],
+      "explodeOffset": [
+        0.0,
+        0.35,
+        -0.0
+      ],
+      "exploded": [
+        9.2702,
+        0.95,
+        -5.35
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "comms_mast",
+      "label": "Uplink Mast",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_mast",
+      "original": [
+        9.2702,
+        3.2,
+        -5.35
+      ],
+      "explodeOffset": [
+        0.0,
+        1.25,
+        -0.0
+      ],
+      "exploded": [
+        9.2702,
+        4.45,
+        -5.35
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "comms_main_dish",
+      "label": "Main Uplink Dish",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_main_dish",
+      "original": [
+        9.3885,
+        5.82,
+        -5.2451
+      ],
+      "explodeOffset": [
+        0.2598,
+        1.7,
+        -0.15
+      ],
+      "exploded": [
+        9.6483,
+        7.52,
+        -5.3951
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "comms_secondary_dish",
+      "label": "Relay Dish",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_secondary_dish",
+      "original": [
+        10.1027,
+        5.12,
+        -4.4681
+      ],
+      "explodeOffset": [
+        0.8464,
+        1.4,
+        0.666
+      ],
+      "exploded": [
+        10.9491,
+        6.52,
+        -3.8021
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "comms_relay_a",
+      "label": "Relay Cabinet A",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_relay_a",
+      "original": [
+        9.0127,
+        0.8,
+        -3.2961
+      ],
+      "explodeOffset": [
+        0.6281,
+        0.7,
+        0.3879
+      ],
+      "exploded": [
+        9.6408,
+        1.5,
+        -2.9082
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "comms_relay_b",
+      "label": "Relay Cabinet B",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_relay_b",
+      "original": [
+        7.1859,
+        0.8,
+        -6.8602
+      ],
+      "explodeOffset": [
+        -0.6781,
+        0.8,
+        -0.4745
+      ],
+      "exploded": [
+        6.5078,
+        1.6,
+        -7.3347
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "comms_blade_a",
+      "label": "Antenna Blade A",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_blade_a",
+      "original": [
+        9.2095,
+        5.85,
+        -5.6152
+      ],
+      "explodeOffset": [
+        -0.1219,
+        1.2,
+        -0.9111
+      ],
+      "exploded": [
+        9.0876,
+        7.05,
+        -6.5263
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "comms_blade_b",
+      "label": "Antenna Blade B",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_blade_b",
+      "original": [
+        9.0804,
+        5.35,
+        -5.0788
+      ],
+      "explodeOffset": [
+        -0.3946,
+        1.45,
+        0.5165
+      ],
+      "exploded": [
+        8.6858,
+        6.8,
+        -4.5623
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "comms_beacon",
+      "label": "Spire Beacon",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_beacon",
+      "original": [
+        9.2702,
+        6.65,
+        -5.35
+      ],
+      "explodeOffset": [
+        0.0,
+        2.15,
+        -0.0
+      ],
+      "exploded": [
+        9.2702,
+        8.8,
+        -5.35
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "comms_holo_emitter",
+      "label": "Sky-Board Projector",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_holo_emitter",
+      "original": [
+        11.4973,
+        1.1,
+        -5.1925
+      ],
+      "explodeOffset": [
+        0.6111,
+        1.25,
+        -0.6415
+      ],
+      "exploded": [
+        12.1084,
+        2.35,
+        -5.834
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "comms_holo_lens",
+      "label": "Projector Lens Array",
+      "category": "system",
+      "sector": "comms",
+      "role": "comms_holo_lens",
+      "original": [
+        11.5406,
+        1.88,
+        -5.2175
+      ],
+      "explodeOffset": [
+        0.7379,
+        2.1,
+        -0.0219
+      ],
+      "exploded": [
+        12.2785,
+        3.98,
+        -5.2394
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_hall",
+      "label": "Fabrication Hall",
+      "category": "structure",
+      "sector": "fab",
+      "role": "fab_hall",
+      "original": [
+        -10.0068,
+        1.5,
+        4.2742
+      ],
+      "explodeOffset": [
+        -0.2982,
+        0.42,
+        -0.1165
+      ],
+      "exploded": [
+        -10.305,
+        1.92,
+        4.1577
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_roof",
+      "label": "Hall Roof",
+      "category": "structure",
+      "sector": "fab",
+      "role": "fab_roof",
+      "original": [
+        -10.0068,
+        3.12,
+        4.2742
+      ],
+      "explodeOffset": [
+        0.0,
+        0.48,
+        0.0
+      ],
+      "exploded": [
+        -10.0068,
+        3.6,
+        4.2742
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_loading_bay",
+      "label": "Loading Bay",
+      "category": "structure",
+      "sector": "fab",
+      "role": "fab_loading_bay",
+      "original": [
+        -8.4939,
+        0.5,
+        5.5946
+      ],
+      "explodeOffset": [
+        0.3031,
+        0.5,
+        -0.175
+      ],
+      "exploded": [
+        -8.1908,
+        1.0,
+        5.4196
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_conveyor_frame",
+      "label": "Conveyor Frame",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_conveyor_frame",
+      "original": [
+        -7.8939,
+        0.45,
+        6.6338
+      ],
+      "explodeOffset": [
+        -0.2031,
+        0.7,
+        0.3482
+      ],
+      "exploded": [
+        -8.097,
+        1.15,
+        6.982
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_conveyor_belt",
+      "label": "Conveyor Belt",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_conveyor_belt",
+      "original": [
+        -7.8939,
+        0.88,
+        6.6338
+      ],
+      "explodeOffset": [
+        -0.1415,
+        1.15,
+        0.2549
+      ],
+      "exploded": [
+        -8.0354,
+        2.03,
+        6.8887
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_press_frame",
+      "label": "Press Frame",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_press_frame",
+      "original": [
+        -9.6326,
+        1.4,
+        7.5222
+      ],
+      "explodeOffset": [
+        -0.2964,
+        1.25,
+        0.2866
+      ],
+      "exploded": [
+        -9.929,
+        2.65,
+        7.8088
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_press_ram",
+      "label": "Press Ram",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_press_ram",
+      "original": [
+        -9.6326,
+        1.66,
+        7.5222
+      ],
+      "explodeOffset": [
+        -0.358,
+        1.85,
+        0.3799
+      ],
+      "exploded": [
+        -9.9906,
+        3.51,
+        7.9021
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_weld_arm",
+      "label": "Weld Arm",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_weld_arm",
+      "original": [
+        -9.3715,
+        0.85,
+        6.2745
+      ],
+      "explodeOffset": [
+        0.1665,
+        1.9,
+        -0.2116
+      ],
+      "exploded": [
+        -9.205,
+        2.75,
+        6.0629
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_hopper",
+      "label": "Feed Hopper",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_hopper",
+      "original": [
+        -10.6849,
+        1.0,
+        6.8596
+      ],
+      "explodeOffset": [
+        -0.5397,
+        1.3,
+        -0.0348
+      ],
+      "exploded": [
+        -11.2246,
+        2.3,
+        6.8248
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_rack_a",
+      "label": "Parts Rack A",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_rack_a",
+      "original": [
+        -6.8112,
+        1.0,
+        6.6092
+      ],
+      "explodeOffset": [
+        -0.1214,
+        0.8,
+        0.5897
+      ],
+      "exploded": [
+        -6.9326,
+        1.8,
+        7.1989
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_rack_b",
+      "label": "Parts Rack B",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_rack_b",
+      "original": [
+        -12.0955,
+        1.0,
+        4.5563
+      ],
+      "explodeOffset": [
+        -0.7129,
+        0.75,
+        0.0652
+      ],
+      "exploded": [
+        -12.8084,
+        1.75,
+        4.6215
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_crane_mast",
+      "label": "Crane Mast",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_crane_mast",
+      "original": [
+        -8.1751,
+        2.0,
+        7.5468
+      ],
+      "explodeOffset": [
+        -0.1281,
+        1.05,
+        0.4781
+      ],
+      "exploded": [
+        -8.3032,
+        3.05,
+        8.0249
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_crane_jib",
+      "label": "Crane Jib",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_crane_jib",
+      "original": [
+        -8.1751,
+        4.3,
+        7.5468
+      ],
+      "explodeOffset": [
+        -0.1147,
+        1.9,
+        0.7013
+      ],
+      "exploded": [
+        -8.2898,
+        6.2,
+        8.2481
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "fab_control_console",
+      "label": "Control Console",
+      "category": "system",
+      "sector": "fab",
+      "role": "fab_control_console",
+      "original": [
+        -7.1403,
+        0.6,
+        5.6791
+      ],
+      "explodeOffset": [
+        0.1018,
+        0.65,
+        0.5763
+      ],
+      "exploded": [
+        -7.0385,
+        1.25,
+        6.2554
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "Village_GateArch",
+      "label": "Gate Arch",
+      "category": "village",
+      "sector": "gate",
+      "role": "gate_arch",
+      "original": [
+        0.0,
+        1.0,
+        11.55
+      ],
+      "explodeOffset": [
+        0.0,
+        0.5075,
+        0.6525
+      ],
+      "exploded": [
+        0.0,
+        1.5075,
+        12.2025
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Village_GateLintel",
+      "label": "Gate Lintel",
+      "category": "village",
+      "sector": "gate",
+      "role": "gate_lintel",
+      "original": [
+        0.0,
+        2.95,
+        11.55
+      ],
+      "explodeOffset": [
+        0.0,
+        1.479,
+        0.899
+      ],
+      "exploded": [
+        0.0,
+        4.429,
+        12.449
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "Village_GateLeaves",
+      "label": "Gate Leaves",
+      "category": "village",
+      "sector": "gate",
+      "role": "gate_leaves",
+      "original": [
+        0.0,
+        1.0,
+        11.55
+      ],
+      "explodeOffset": [
+        0.0,
+        2.581,
+        0.7975
+      ],
+      "exploded": [
+        0.0,
+        3.581,
+        12.3475
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "Village_WatchTower",
+      "label": "Watchtower",
+      "category": "village",
+      "sector": "gate",
+      "role": "watchtower",
+      "original": [
+        -2.05,
+        2.0,
+        9.5
+      ],
+      "explodeOffset": [
+        0.5075,
+        0.6525,
+        -0.2175
+      ],
+      "exploded": [
+        -1.5425,
+        2.6525,
+        9.2825
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "gate_signal_pylon",
+      "label": "Signal Pylon",
+      "category": "structure",
+      "sector": "gate",
+      "role": "gate_signal_pylon",
+      "original": [
+        2.35,
+        1.9,
+        9.6
+      ],
+      "explodeOffset": [
+        0.35,
+        0.45,
+        0.15
+      ],
+      "exploded": [
+        2.7,
+        2.35,
+        9.75
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "gate_barrier_arm",
+      "label": "Barrier Arm",
+      "category": "system",
+      "sector": "gate",
+      "role": "gate_barrier_arm",
+      "original": [
+        2.6,
+        0.6,
+        12.75
+      ],
+      "explodeOffset": [
+        0.95,
+        0.55,
+        0.45
+      ],
+      "exploded": [
+        3.55,
+        1.15,
+        13.2
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "gate_lamp_a",
+      "label": "Alert Lamp A",
+      "category": "village",
+      "sector": "gate",
+      "role": "gate_lamp_a",
+      "original": [
+        -2.75,
+        1.6,
+        13.5
+      ],
+      "explodeOffset": [
+        -0.55,
+        0.55,
+        0.5
+      ],
+      "exploded": [
+        -3.3,
+        2.15,
+        14.0
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "gate_lamp_b",
+      "label": "Alert Lamp B",
+      "category": "village",
+      "sector": "gate",
+      "role": "gate_lamp_b",
+      "original": [
+        2.75,
+        1.6,
+        13.5
+      ],
+      "explodeOffset": [
+        0.55,
+        0.65,
+        0.5
+      ],
+      "exploded": [
+        3.3,
+        2.25,
+        14.0
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "gate_drone_pad",
+      "label": "Drone Pad",
+      "category": "structure",
+      "sector": "depot",
+      "role": "gate_drone_pad",
+      "original": [
+        9.4612,
+        0.13,
+        7.0191
+      ],
+      "explodeOffset": [
+        0.0,
+        0.3,
+        0.0
+      ],
+      "exploded": [
+        9.4612,
+        0.43,
+        7.0191
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "gate_dock_clamps",
+      "label": "Dock Clamps",
+      "category": "system",
+      "sector": "depot",
+      "role": "gate_dock_clamps",
+      "original": [
+        9.4612,
+        0.3,
+        7.0191
+      ],
+      "explodeOffset": [
+        0.0,
+        0.72,
+        0.0
+      ],
+      "exploded": [
+        9.4612,
+        1.02,
+        7.0191
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "gate_cargo_pod_a",
+      "label": "Cargo Pod A",
+      "category": "system",
+      "sector": "depot",
+      "role": "gate_cargo_pod_a",
+      "original": [
+        11.0591,
+        0.55,
+        5.5515
+      ],
+      "explodeOffset": [
+        0.5147,
+        0.8,
+        0.0085
+      ],
+      "exploded": [
+        11.5738,
+        1.35,
+        5.56
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "gate_cargo_pod_b",
+      "label": "Cargo Pod B",
+      "category": "system",
+      "sector": "depot",
+      "role": "gate_cargo_pod_b",
+      "original": [
+        11.5391,
+        0.62,
+        4.7201
+      ],
+      "explodeOffset": [
+        0.6513,
+        1.05,
+        -0.0281
+      ],
+      "exploded": [
+        12.1904,
+        1.67,
+        4.692
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_pallet",
+      "label": "Crate Pallet",
+      "category": "village",
+      "sector": "depot",
+      "role": "fab_pallet",
+      "original": [
+        7.1627,
+        0.35,
+        6.5004
+      ],
+      "explodeOffset": [
+        0.3379,
+        0.55,
+        0.7147
+      ],
+      "exploded": [
+        7.5006,
+        0.9,
+        7.2151
+      ],
+      "serviceStage": 0
+    },
+    {
+      "name": "fab_crates",
+      "label": "Crate Stack",
+      "category": "village",
+      "sector": "depot",
+      "role": "fab_crates",
+      "original": [
+        7.5645,
+        0.35,
+        5.4044
+      ],
+      "explodeOffset": [
+        0.7513,
+        0.5,
+        -0.2013
+      ],
+      "exploded": [
+        8.3158,
+        0.85,
+        5.2031
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "depot_turntable",
+      "label": "Cargo Turntable",
+      "category": "system",
+      "sector": "depot",
+      "role": "depot_turntable",
+      "original": [
+        9.6537,
+        0.0,
+        4.1858
+      ],
+      "explodeOffset": [
+        0.4763,
+        0.45,
+        0.275
+      ],
+      "exploded": [
+        10.13,
+        0.45,
+        4.4608
+      ],
+      "serviceStage": 1
+    },
+    {
+      "name": "depot_transfer_arm",
+      "label": "Transfer Arm",
+      "category": "system",
+      "sector": "depot",
+      "role": "depot_transfer_arm",
+      "original": [
+        8.3859,
+        0.0,
+        4.7817
+      ],
+      "explodeOffset": [
+        0.6013,
+        0.85,
+        0.0585
+      ],
+      "exploded": [
+        8.9872,
+        0.85,
+        4.8402
+      ],
+      "serviceStage": 2
+    },
+    {
+      "name": "depot_beacon",
+      "label": "Depot Beacon",
+      "category": "system",
+      "sector": "depot",
+      "role": "depot_beacon",
+      "original": [
+        9.3627,
+        0.0,
+        2.6898
+      ],
+      "explodeOffset": [
+        -0.3598,
+        1.1,
+        0.0232
+      ],
+      "exploded": [
+        9.0029,
+        1.1,
+        2.713
+      ],
+      "serviceStage": 1
+    }
+  ]
+}

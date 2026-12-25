@@ -1,0 +1,21 @@
+node_modules/
+dist/
+model-src/*.raw.glb
+*.log
+
+# Local-only real fleet snapshot — never ship in a public repo (regenerate with npm run snapshot)
+public/data/foundry-snapshot.json
+
+# Local environment (never commit secrets; .env.example is documentation only)
+.env
+.env.*
+!.env.example
+
+# Local backups / caches
+backups/
+*.bak
+*.bak-*
+__pycache__/
+*.pyc
+.DS_Store
+.vite/

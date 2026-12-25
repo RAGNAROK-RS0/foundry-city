@@ -1,0 +1,28 @@
+{
+  "name": "foundry-city",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3027",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 3027",
+    "snapshot": "node scripts/snapshot.mjs",
+    "preverify": "npm run build",
+    "verify": "node scripts/verify.mjs",
+    "compress": "gltf-pipeline -i model-src/foundry-city.raw.glb -o public/models/foundry-city.glb -d",
+    "audit:fleet": "node scripts/audit-fleet.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.7.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "gltf-pipeline": "^4.2.1",
+    "vite": "^7.1.7"
+  },
+  "license": "MIT"
+}

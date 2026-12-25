@@ -1,0 +1,7 @@
+VRoid Studio sample models — CC0 1.0
+Source: https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use-
+Mirror: https://github.com/madjin/vrm-samples
+License: https://creativecommons.org/publicdomain/zero/1.0/
+Embedded VRM metadata in every file: licenseName CC0, allowedUserName Everyone, commercialUssageName Allow.
+Models: Sendagaya Shino, Sendagaya Shibu, Sakurada Fumiriya, Vita, Darkness Shibu, Victoria Rubin.
+Textures resized to max 512 px (assets/scripts/optimize_vrm.py) for local web payload; rigs and metadata untouched.
