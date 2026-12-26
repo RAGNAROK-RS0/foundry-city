@@ -1,0 +1,2 @@
+# Preserve the Gate A offline plate byte-for-byte across platform checkouts (sha256 contract).
+docs/fig01-anvil-works-plate.html -text
