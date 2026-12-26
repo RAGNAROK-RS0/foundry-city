@@ -49,7 +49,7 @@ export function createAnvilStage({ scene, model, parts = [], theme = 'dark', red
   let simTime = 0;
   let gateScale = 1;
   let tallyGroup = null, tallyCtx = null, tallyTex = null;
-  let tallyData = { label: 'REAL LEDGER · READ-ONLY', cells: [['WORKING', '0/18'], ['SESSIONS', '0'], ['TOKENS', '—'], ['GATES', '—']] };
+  let tallyData = { label: 'ACQUIRING', cells: [['WORKING', '—'], ['SESSIONS', '—'], ['TOKENS', '—'], ['GATES', '—']] };
 
   const sectors = Array.isArray(model?.state?.blocks)
     ? Object.keys(model.state.blocks)
@@ -342,21 +342,21 @@ export function createAnvilStage({ scene, model, parts = [], theme = 'dark', red
   // CanvasTexture from sanitized counts (no raw names/text).
   tallyGroup = new THREE.Group(); tallyGroup.name = 'aw-tally-board'; gantry.add(tallyGroup);
   tallyGroup.position.set(0, 8.6, -2.68); tallyGroup.rotation.x = -0.12;
-  addBox(8.7, 2.24, 0.16, commonM.steelLo, 0, 0, -0.06, tallyGroup);
-  addBox(8.92, 0.13, 0.3, commonM.steelHi, 0, 1.17, 0, tallyGroup);
-  addBox(8.92, 0.13, 0.3, commonM.steelHi, 0, -1.17, 0, tallyGroup);
-  for (const sx of [-4.28, 4.28]) {
-    addBox(0.18, 2.42, 0.24, commonM.steel, sx, 0, -0.03, tallyGroup);
-    addCyl(0.13, 0.13, 0.16, commonM.hazard, sx, 0.86, 0.12, tallyGroup, Math.PI / 2, 0, 0, 10);
-    addCyl(0.13, 0.13, 0.16, commonM.hazard, sx, -0.86, 0.12, tallyGroup, Math.PI / 2, 0, 0, 10);
-    addBox(0.22, 1.5, 0.22, commonM.steelLo, sx, -1.86, 0, tallyGroup); // bolted bracket to gantry beam
-    addBox(0.52, 0.2, 0.54, commonM.hazard, sx, -2.52, 0, tallyGroup);
+  addBox(10.0, 2.58, 0.16, commonM.steelLo, 0, 0, -0.06, tallyGroup);
+  addBox(10.24, 0.15, 0.3, commonM.steelHi, 0, 1.35, 0, tallyGroup);
+  addBox(10.24, 0.15, 0.3, commonM.steelHi, 0, -1.35, 0, tallyGroup);
+  for (const sx of [-4.92, 4.92]) {
+    addBox(0.2, 2.78, 0.24, commonM.steel, sx, 0, -0.03, tallyGroup);
+    addCyl(0.14, 0.14, 0.18, commonM.hazard, sx, 0.99, 0.12, tallyGroup, Math.PI / 2, 0, 0, 10);
+    addCyl(0.14, 0.14, 0.18, commonM.hazard, sx, -0.99, 0.12, tallyGroup, Math.PI / 2, 0, 0, 10);
+    addBox(0.22, 1.72, 0.22, commonM.steelLo, sx, -2.14, 0, tallyGroup); // bolted bracket to gantry beam
+    addBox(0.56, 0.2, 0.58, commonM.hazard, sx, -2.9, 0, tallyGroup);
   }
   const tallyCanvas = document.createElement('canvas'); tallyCanvas.width = 1024; tallyCanvas.height = 264;
   tallyCtx = tallyCanvas.getContext('2d');
   tallyTex = new THREE.CanvasTexture(tallyCanvas); tallyTex.colorSpace = THREE.SRGBColorSpace; tallyTex.anisotropy = 4;
   const tallyMat = new THREE.MeshStandardMaterial({ map: tallyTex, roughness: 0.55, metalness: 0.25 });
-  const tallyFace = mesh(new THREE.PlaneGeometry(8.36, 2.02), tallyMat, tallyGroup, 0, 0, 0.035);
+  const tallyFace = mesh(new THREE.PlaneGeometry(9.61, 2.48), tallyMat, tallyGroup, 0, 0, 0.035);
   tallyFace.name = 'aw-tally-face';
   function setTally(data) {
     if (!data || !Array.isArray(data.cells)) return;
@@ -368,25 +368,33 @@ export function createAnvilStage({ scene, model, parts = [], theme = 'dark', red
   function drawTally() {
     if (!tallyCtx) return;
     const t = tokens; const c = tallyCtx;
+    const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    const fit = (text, maxW, startPx, minPx, weight) => {
+      let px = startPx;
+      while (px > minPx) { c.font = `${weight} ${px}px ${MONO}`; if (c.measureText(text).width <= maxW) break; px -= 2; }
+      return px;
+    };
     c.fillStyle = t.panelDeep; c.fillRect(0, 0, 1024, 264);
     c.strokeStyle = t.steelLo; c.lineWidth = 6; c.strokeRect(5, 5, 1014, 254);
-    c.fillStyle = t.hi; c.fillRect(22, 18, 980, 48);
-    c.fillStyle = t.ink; c.font = '700 28px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'; c.textBaseline = 'middle';
-    c.fillText(`TALLY  ·  ${tallyData.label}`, 36, 44);
-    c.fillStyle = t.steelLo; for (let i = 0; i < 8; i++) c.fillRect(804 + i * 22, 32, 12, 20);
+    c.fillStyle = t.hi; c.fillRect(22, 18, 980, 46);
+    c.fillStyle = t.ink; c.textBaseline = 'middle';
+    fit(`TALLY  ·  ${tallyData.label}`, 740, 40, 24, '700');
+    c.fillText(`TALLY  ·  ${tallyData.label}`, 34, 42);
+    c.fillStyle = t.steelLo; for (let i = 0; i < 8; i++) c.fillRect(820 + i * 21, 32, 11, 18);
     const cells = tallyData.cells.length ? tallyData.cells : [['WORKING', '—'], ['SESSIONS', '—'], ['TOKENS', '—'], ['GATES', '—']];
-    const cellW = 236, gap = 10, startX = 24, y = 86;
+    const cellW = 236, gap = 10, startX = 24, y = 78, cellH = 166;
     for (let i = 0; i < 4; i++) {
       const x = startX + i * (cellW + gap); const [k, v] = cells[i] || ['', '—'];
-      c.fillStyle = t.lo; c.fillRect(x, y, cellW, 150);
-      c.strokeStyle = t.steelLo; c.lineWidth = 3; c.strokeRect(x + 1.5, y + 1.5, cellW - 3, 147);
-      c.fillStyle = t.mute; c.font = '600 21px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'; c.fillText(String(k).slice(0, 12), x + 14, y + 28);
+      c.fillStyle = t.lo; c.fillRect(x, y, cellW, cellH);
+      c.strokeStyle = t.steelLo; c.lineWidth = 3; c.strokeRect(x + 1.5, y + 1.5, cellW - 3, cellH - 3);
+      const key = String(k).slice(0, 12);
+      c.fillStyle = t.mute; fit(key, cellW - 28, 34, 20, '600'); c.fillText(key, x + 14, y + 27);
       // split-flap value strip
-      c.fillStyle = t.panelDeep; c.fillRect(x + 10, y + 48, cellW - 20, 88);
-      c.fillStyle = t.ink; c.font = '700 58px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      const txt = String(v).slice(0, 10);
-      c.fillText(txt, x + 20, y + 94);
-      c.fillStyle = 'rgba(0,0,0,.36)'; c.fillRect(x + 10, y + 90, cellW - 20, 4);
+      c.fillStyle = t.panelDeep; c.fillRect(x + 10, y + 46, cellW - 20, 106);
+      const txt = String(v).slice(0, 12);
+      c.fillStyle = t.ink; fit(txt, cellW - 26, 82, 28, '700');
+      c.fillText(txt, x + 18, y + 100);
+      c.fillStyle = 'rgba(0,0,0,.36)'; c.fillRect(x + 10, y + 94, cellW - 20, 4);
     }
     tallyTex.needsUpdate = true;
   }
@@ -942,7 +950,7 @@ export function createAnvilStage({ scene, model, parts = [], theme = 'dark', red
     stats: () => {
       let meshes = 0, instanced = 0, tris = 0;
       group.traverse((o) => { if (o.isInstancedMesh) { instanced += 1; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * o.count; } else if (o.isMesh) { meshes += 1; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
-      return { meshes, instanced, triangles: Math.round(tris), mergedBatches: mergedInfo.batches, mergedFrom: mergedInfo.removed, stationCount: stations.size, hotStation: hotBlock, theme: themeName, isolate, switchboards: boardDefs.length, seatLamps: 18, drones: drones.length, activeDrones: activeDroneCount(), litSeatLamps: lampStates.filter(Boolean).length };
+      return { meshes, instanced, triangles: Math.round(tris), mergedBatches: mergedInfo.batches, mergedFrom: mergedInfo.removed, stationCount: stations.size, hotStation: hotBlock, theme: themeName, isolate, switchboards: boardDefs.length, seatLamps: 18, drones: drones.length, activeDrones: activeDroneCount(), litSeatLamps: lampStates.filter(Boolean).length, tally: { label: tallyData.label, cells: tallyData.cells.map((c) => [c[0], c[1]]) } };
     },
     _parts: { stations, hotLines, gateLeaves, collar, plate, pool, stream, commonM, stationMats, seatLampMesh, lampSlotsWorld, boardRecords, drones, sourceLeverGroup, tallyGroup, boardLoad: () => ({ ...boardLoad }) },
     liveState: () => ({ source: sourceMode, lampStates: lampStates.slice(), boardLoad: { ...boardLoad }, activeDrones: activeDroneCount(), drones: drones.map((d) => ({ id: d.id, state: d.state, station: d.mission?.station || null, lampOn: d.lampOn })) }),

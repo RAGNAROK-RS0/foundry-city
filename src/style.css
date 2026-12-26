@@ -1,3 +1,4 @@
+/* Gate 2 (#27) typography decision: V4.1 §3.2 proposed Barlow Condensed + IBM Plex; shipped build intentionally uses the OS stacks below (Bahnschrift/DIN/Aptos/Segoe, Cascadia/Consolas/SF Mono) to stay offline with no webfont files or CDN calls. Approved deviation — document OS-specific metric fixes instead of adding remote fonts. */
 :root {
   --ink: #050607;
   --ink-2: #08090b;

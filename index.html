@@ -37,10 +37,6 @@
           <span class="stat-group-label">REAL FLEET · READ-ONLY</span>
           <div class="stat-items">
             <span class="pill pill-data" id="pill-source"><i></i><span>LOADING DATA</span></span>
-            <span class="pill" id="pill-bays">FLEET —</span>
-            <span class="pill" id="pill-running">SEATS —</span>
-            <span class="pill" id="pill-tokens">TOKENS —</span>
-            <span class="pill pill-alert" id="pill-gate">GATE —</span>
           </div>
         </div>
         <div class="stat-group stat-group-sim">
@@ -82,14 +78,14 @@
         <div class="source-head">
           <span class="eyebrow">TRUTH SOURCE</span>
           <div class="source-switch" role="tablist" aria-label="Source selector SIM LIVE REPLAY">
-            <button type="button" role="tab" class="is-active" data-source="sim" aria-selected="true">SIM</button>
-            <button type="button" role="tab" data-source="live" aria-selected="false">LIVE</button>
-            <button type="button" role="tab" data-source="replay" aria-selected="false">REPLAY</button>
+            <button type="button" role="tab" id="source-tab-sim" class="is-active" data-source="sim" aria-selected="true" aria-controls="live-panel" tabindex="0">SIM</button>
+            <button type="button" role="tab" id="source-tab-live" data-source="live" aria-selected="false" aria-controls="live-panel" tabindex="-1">LIVE</button>
+            <button type="button" role="tab" id="source-tab-replay" data-source="replay" aria-selected="false" aria-controls="live-panel" tabindex="-1">REPLAY</button>
           </div>
         </div>
         <div class="source-truth" aria-live="polite">
           <strong id="source-current">SIM</strong>
-          <span id="source-state" class="source-state">SIM · CITY MODEL</span>
+          <span id="source-state" class="source-state">CITY MODEL</span>
           <span id="source-sim" class="source-sim">SIM FORGE · RUNNING</span>
           <span id="source-lamps" class="source-lamps">SEAT LAMPS OFF · SIM</span>
           <span id="source-working" class="source-working">WORKING —</span>
@@ -97,7 +93,7 @@
         </div>
         <span id="source-watermark" class="source-watermark" aria-hidden="true">SIM</span>
       </div>
-      <section id="live-panel" class="live-panel" aria-label="Live Wire ticker and replay DVR" hidden>
+      <section id="live-panel" class="live-panel" role="tabpanel" aria-label="Live Wire ticker and replay DVR" hidden>
         <header class="live-head">
           <div class="live-title"><span class="eyebrow">LIVE WIRE · 3 LANES</span><strong id="live-state-label">LIVE · SSE LIVE</strong></div>
           <div class="live-stale" id="live-stale" hidden></div>
@@ -105,6 +101,8 @@
             <button type="button" class="dvr-btn" data-dvr-range="900">15m</button>
             <button type="button" class="dvr-btn" data-dvr-range="3600">1h</button>
             <button type="button" class="dvr-btn" id="dvr-play">PLAY</button>
+            <button type="button" class="dvr-btn" id="dvr-speed" title="Replay speed" aria-label="Replay speed">60×</button>
+            <button type="button" class="dvr-btn" id="dvr-jump" title="Jump to LIVE truth source" aria-label="Jump to LIVE">JUMP LIVE</button>
             <input type="range" id="dvr-scrub" min="0" max="1" step="0.01" value="0" aria-label="Replay scrub" />
             <span class="dvr-time" id="dvr-time">--:--:-- / --:--:--</span>
             <span class="dvr-disabled" id="dvr-disabled" hidden></span>
@@ -148,9 +146,9 @@
     </aside>
 
     <nav class="pocket-tabs" id="pocket-tabs" role="tablist" aria-label="Pocket operations">
-      <button type="button" role="tab" class="pocket-tab is-active" data-pocket="city" aria-selected="true">City</button>
-      <button type="button" role="tab" class="pocket-tab" data-pocket="fleet" aria-selected="false">Fleet</button>
-      <button type="button" role="tab" class="pocket-tab" data-pocket="wire" aria-selected="false">Wire</button>
+      <button type="button" role="tab" class="pocket-tab is-active" id="pocket-tab-city" data-pocket="city" aria-selected="true" aria-controls="ops-dock" tabindex="0">City</button>
+      <button type="button" role="tab" class="pocket-tab" id="pocket-tab-fleet" data-pocket="fleet" aria-selected="false" aria-controls="index-panel" tabindex="-1">Fleet</button>
+      <button type="button" role="tab" class="pocket-tab" id="pocket-tab-wire" data-pocket="wire" aria-selected="false" aria-controls="live-panel" tabindex="-1">Wire</button>
     </nav>
     <div class="pocket-note" id="pocket-note" hidden></div>
 
@@ -190,7 +188,7 @@
     </footer>
 
     <div class="hint" id="hint">
-      <span>Drag to orbit</span><span>Scroll to zoom</span><span>Click a block, operator, flow edge or sky board</span><span><kbd>1</kbd>–<kbd>6</kbd> block</span><span><kbd>Space</kbd> pipeline</span><span><kbd>L</kbd> flow</span><span><kbd>R</kbd> reset</span><span><kbd>F</kbd> FX</span><span><kbd>B</kbd> Sky Ops</span><span><kbd>Ctrl/⌘ K</kbd> palette</span><span><kbd>Esc</kbd> clear</span>
+      <span>Drag to orbit</span><span>Scroll to zoom</span><span>Click a station, switchboard, block or operator</span><span><kbd>1</kbd>–<kbd>6</kbd> block</span><span><kbd>I</kbd> isolate</span><span><kbd>Space</kbd> pipeline</span><span><kbd>L</kbd> flow</span><span><kbd>R</kbd> reset</span><span><kbd>F</kbd> FX</span><span><kbd>B</kbd> console</span><span><kbd>Ctrl/⌘ K</kbd> palette</span><span><kbd>Esc</kbd> clear</span>
     </div>
 
     <div class="tooltip" id="tooltip" hidden></div>

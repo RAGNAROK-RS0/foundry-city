@@ -6,6 +6,10 @@
 
 # FOUNDRY CITY — FLEET OPS + CITY SIM (V3 A–D · E-1 · E-2)
 
+![E-3 offline diorama crop — historical](screenshots/city-ops-offline.png)
+
+*Earlier offline-only diorama crop (E-3, 2026-12-25): no HUD text, names, tokens, or paths.*
+
 > **PHASE E-2 — PROFESSIONAL OPERATIONS SURFACE (2026-12-25) — awaiting owner gate.** Fleet-first rail tabs
 > (`FLEET REAL` default / `CITY OPS SIM`) + context Inspector (Fleet overview / room / seat), reworked
 > hierarchy/type/colour roles; wide home camera lifts the ring and a centred **584×328.5** compact

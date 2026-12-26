@@ -152,7 +152,7 @@ ok(gateIds.join(',').includes('FIXTURE-GATE-2:pending') && snapshot._synthetic =
 console.log('— functional shell (no museum UI) —');
 const html = readText('index.html'); const css = readText('src/style.css'); const mainJs = readText('src/main.js'); const spaceJs = readText('src/space.js');
 ok(html.includes('<title>Foundry City — Live Ops</title>') && html.includes('HERMES // FOUNDRY CITY') && html.includes('FOUNDRY CITY <span class="h1-sub">LIVE OPS</span>'), 'brand/title Foundry City — Live Ops');
-ok(html.includes('id="pill-bays">FLEET —<') && html.includes('id="pill-running">SEATS —<') && html.includes('id="pill-tokens">TOKENS —<') && html.includes('id="pill-gate">GATE —<') && html.includes('id="pill-city">CITY OPS · SIM<') && !/2,236,189|3 BAYS|6 AVAILABLE · 0 WORKING|6 BLOCKS · 6 OPERATORS|GATE-002 PENDING/.test(html), 'topbar ships placeholders only; real FX fills live values (no hardcoded fleet numbers)');
+ok(html.includes('id="pill-source"') && html.includes('id="pill-city">CITY OPS · SIM<') && !/id="pill-(bays|running|tokens|gate)"/.test(html) && !/2,236,189|3 BAYS|6 AVAILABLE · 0 WORKING|6 BLOCKS · 6 OPERATORS|GATE-002 PENDING/.test(html), 'topbar keeps source + SIM label only; KPI numbers live in tally/inspector; no hardcoded fleet numbers');
 const htmlClean = MUSEUM_STRINGS.every((s) => !html.includes(s));
 const mainClean = OLD_CODE.every((s) => !mainJs.includes(s));
 ok(htmlClean && mainClean, `museum callouts/catalogue/4-act code removed (html ${htmlClean ? 'clean' : 'hit'}, main ${mainClean ? 'clean' : 'hit'})`);
@@ -189,7 +189,7 @@ ok(/service\.stage/.test(modelJs) && /maxStage/.test(modelJs) && /partCounts/.te
 let auditOut = '';
 try { auditOut = execFileSync(process.execPath, [resolve(ROOT, 'scripts/audit-city.mjs')], { encoding: 'utf8', timeout: 60000 }); } catch (e) { auditOut = String(e.stdout || '') + String(e.stderr || ''); }
 const auditPass = (auditOut.match(/^PASS /gm) || []).length; const auditFail = (auditOut.match(/^FAIL /gm) || []).length;
-ok(/AUDIT PASSED/.test(auditOut) && auditFail === 0 && auditPass >= 100, `audit-city.mjs: ${auditPass} PASS / ${auditFail} FAIL (solar→power, hold, dispatch, boost, service ×6, pipeline, determinism)`);
+ok(/AUDIT PASSED/.test(auditOut) && auditFail === 0 && auditPass === 128, `audit-city.mjs: ${auditPass} PASS / ${auditFail} FAIL (solar→power, hold, dispatch, boost, service ×6, pipeline, determinism)`);
 const needMainC = [/createCityModel/, /createCityActivity/, /createCityDevices/, /createFlowNetwork/, /model\.tick\(/, /solarFactor/, /holdAgent/, /resumeAgent/, /dispatchAgent/, /setBlockMode/, /startService/, /advanceService/, /closeService/, /setPipelineRunning/, /btn-pipeline/, /btn-flow/, /alerts|alert/];
 ok(needMainC.every((r) => r.test(mainJs)), 'main.js wires city model, activity, devices, flow, management actions, pipeline/flow buttons, alerts');
 ok(!/activity\.setPaused\??\.\(true\)|setPaused\(true\)/.test(mainJs), 'Phase B idle-pause override removed (activities run from the model)');
@@ -213,7 +213,7 @@ const paletteJs = existsSync(resolve(ROOT, 'src/palette.js')) ? readText('src/pa
 let auditRealOut = '';
 try { auditRealOut = execFileSync(process.execPath, [resolve(ROOT, 'scripts/audit-realops.mjs')], { encoding: 'utf8', timeout: 60000 }); } catch (e) { auditRealOut = String(e.stdout || '') + String(e.stderr || ''); }
 const realPass = (auditRealOut.match(/^PASS /gm) || []).length; const realFail = (auditRealOut.match(/^FAIL /gm) || []).length;
-ok(/AUDIT PASSED/.test(auditRealOut) && realFail === 0 && realPass >= 40, `audit-realops.mjs: ${realPass} PASS / ${realFail} FAIL (snapshot ledger, live refresh, gates/certs/guardrails/gantt, replay archive, SSE, separation)`);
+ok(/AUDIT PASSED/.test(auditRealOut) && realFail === 0 && realPass === 44, `audit-realops.mjs: ${realPass} PASS / ${realFail} FAIL (snapshot ledger, live refresh, gates/certs/guardrails/gantt, replay archive, SSE, separation)`);
 ok(/export function createRealOps/.test(realopsJs) && /export const OPS_TABS/.test(realopsJs) && /export const REPLAY_RANGES/.test(realopsJs), 'realops.js exports createRealOps + OPS_TABS + REPLAY_RANGES');
 ok(!/from ['"]\.\/city-model|from ['"]three|document\.|window\./.test(realopsJs), 'realops.js is separate (no city-model/three/DOM imports)');
 ok(/\/api\/rooms/.test(realopsJs) && /\/api\/monitor/.test(realopsJs) && /\/api\/state\?room=/.test(realopsJs) && /\/api\/replay\?range=/.test(realopsJs) && /\/api\/stream/.test(realopsJs), 'realops reads real API endpoints incl. replay + stream (read-only)');
@@ -240,7 +240,7 @@ console.log('— Phase E-1 fleet truth layer —');
 let auditFleetOut = '';
 try { auditFleetOut = execFileSync(process.execPath, [resolve(ROOT, 'scripts/audit-fleet.mjs')], { encoding: 'utf8', timeout: 60000 }); } catch (e) { auditFleetOut = String(e.stdout || '') + String(e.stderr || ''); }
 const fleetPass = (auditFleetOut.match(/^PASS /gm) || []).length; const fleetFail = (auditFleetOut.match(/^FAIL /gm) || []).length;
-ok(/AUDIT PASSED/.test(auditFleetOut) && fleetFail === 0 && fleetPass >= 25, `audit-fleet.mjs: ${fleetPass} PASS / ${fleetFail} FAIL (real fields, getFleet, offline, labels, crew runtime, privacy, license)`);
+ok(/AUDIT PASSED/.test(auditFleetOut) && fleetFail === 0 && fleetPass === 36, `audit-fleet.mjs: ${fleetPass} PASS / ${fleetFail} FAIL (real fields, getFleet, offline, labels, crew runtime, privacy, license)`);
 const snapText = readText('tests/fixtures/foundry-snapshot.fixture.json');
 ok(!/teoal|Teo Alsudaal|C:\\\\Users|C:\/Users|\/c\/Users|\/Users\/|vault_path|certificate_md/i.test(snapText), 'synthetic fixture: no username/local paths/owner name/vault or certificate path');
 const snapRequestText = Object.values(snapshot.rooms || {}).some((r) => r.guardrails && r.guardrails.request && Object.prototype.hasOwnProperty.call(r.guardrails.request, 'text'));

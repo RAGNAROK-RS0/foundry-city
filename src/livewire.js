@@ -26,6 +26,8 @@ export const TOTAL_LAMPS = 18;
 export const MAX_ACTIVE_DRONES = 3;
 export const MAX_QUEUE = 64;
 export const COALESCE_WINDOW_S = 1.6;
+export const SEEN_MAX = 1024;
+
 export const LIVE_WINDOW_S = 180;
 export const TICKER_ROWS_PER_LANE = 8;
 export const STALE_AFTER_MS = 30000;
@@ -66,17 +68,21 @@ export function clockOf(ts, supplied) {
   catch { return '--:--:--'; }
 }
 
-// V4.1 mapping (projection only): tool kind routes the inspection drone to a station.
+// V4.1 mapping (projection only): a tool routes the inspection drone to a station
+// WITHIN that room's pair (Discovery core/comms, Build power/fab, Launch gate/depot).
+// A cross-pair tool falls back to the room's primary station, never another room's station.
 export function stationForTool(tool, roomKey = '') {
   const t = String(tool || '').toLowerCase();
-  if (/web|browser|extract|http|fetch|url/.test(t)) return 'comms';
-  if (/read|search|skill|grep|list|view/.test(t)) return 'core';
-  if (/power|solar|service|energy|coolant/.test(t)) return 'power';
-  if (/terminal|exec|bash|shell|code|python|run/.test(t)) return 'fab';
-  if (/verify|test|gate|cert|settle|audit/.test(t)) return 'gate';
-  if (/write|patch|edit|file|depot/.test(t)) return 'depot';
-  const r = ROOM_MAP[roomKey];
-  return r ? r.primary : 'gate';
+  let route = null;
+  if (/web|browser|extract|http|fetch|url/.test(t)) route = 'comms';
+  else if (/read|search|skill|grep|list|view/.test(t)) route = 'core';
+  else if (/power|solar|service|energy|coolant/.test(t)) route = 'power';
+  else if (/terminal|exec|bash|shell|code|python|run/.test(t)) route = 'fab';
+  else if (/verify|test|gate|cert|settle|audit/.test(t)) route = 'gate';
+  else if (/write|patch|edit|file|depot/.test(t)) route = 'depot';
+  const room = ROOM_MAP[roomKey];
+  if (room) return route && room.stations.includes(route) ? route : room.primary;
+  return route || 'gate';
 }
 
 // Whitelist sanitizer. Unknown fields (arg/note/message/text/summary/path/...) are dropped
@@ -154,18 +160,22 @@ export function extractLiveEvents(fleet, nowSec, windowSec = LIVE_WINDOW_S) {
 export function replayToolsFromSummary(summary) {
   try {
     const s = String(summary ?? '');
-    const m = /(?:^|\s)tools?:\s*(.+)$/i.exec(s);
-    if (!m) return [];
+    if (!s || s.length > 4000) return [];
     const out = [];
     const seen = new Set();
-    for (const part of m[1].split(',')) {
-      const t = /^\s*([A-Za-z][A-Za-z0-9_.-]{1,31})(?:\s+[\d.]+\s*s)?\s*$/.exec(part);
-      if (!t) continue;
-      const name = sanitizeToolName(t[1]);
-      if (seen.has(name)) continue;
-      seen.add(name); out.push(name);
+    for (const line of s.split(/\r?\n/)) {
+      const m = /(?:^|\s)tools?:\s*(.+?)\s*$/i.exec(line);
+      if (!m) continue;
+      for (const part of m[1].split(',')) {
+        const t = /^\s*([A-Za-z][A-Za-z0-9_.-]{1,31})(?:\s+[\d.]+\s*s)?\s*$/.exec(part);
+        if (!t) continue;
+        const name = sanitizeToolName(t[1]);
+        if (name === 'tool' || seen.has(name)) continue;
+        seen.add(name); out.push(name);
+        if (out.length >= 12) return out;
+      }
     }
-    return out.slice(0, 12);
+    return out;
   } catch { return []; }
 }
 
@@ -226,7 +236,8 @@ export function buildLampState({ source = 'sim', fleet = null, replay = null, pl
   const liveSlots = slots.map((s) => ({ ...s, working: !!s.working, lit: !!s.working }));
   const lit = liveSlots.filter((s) => s.lit).length;
   const apiWorking = Number.isFinite(Number(fleet?.counts?.working)) ? Number(fleet.counts.working) : null;
-  return { active: true, slots: liveSlots, litCount: lit, workingCount: apiWorking == null ? lit : apiWorking };
+  const lampDrift = apiWorking != null && apiWorking !== lit;
+  return { active: true, slots: liveSlots, litCount: lit, workingCount: apiWorking == null ? lit : apiWorking, lampDrift };
 }
 
 export function tickerLanes(events, limit = TICKER_ROWS_PER_LANE) {
@@ -254,7 +265,7 @@ export function replayStatusText(ctx) {
 export function createLiveController({ getContext, stage, onChange = () => {}, now = () => Date.now() } = {}) {
   const state = {
     source: 'sim', status: 'sim', label: 'SIM · CITY MODEL', stale: false, mode: 'offline',
-    lamps: [], lampsActive: false, litCount: 0, workingCount: null, slots: [],
+    lamps: [], lampsActive: false, litCount: 0, workingCount: null, lampDrift: false, slots: [],
     events: [], lanes: tickerLanes([], TICKER_ROWS_PER_LANE), idleText: '', message: '',
     replay: { available: false, enabled: false, statusText: 'REPLAY DISABLED · OFFLINE', loaded: false, range: 900, rangeLabel: '15m', from: null, to: null, playhead: null, playing: false, loading: false },
     seen: new Set(), queue: [], queueLength: 0, seenCount: 0, lastUpdate: null,
@@ -266,6 +277,10 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
 
   function emit() { try { onChange(state); } catch { /* listener errors never break layer */ } }
   function ctxNow() { try { return getContext?.() || {}; } catch { return {}; } }
+  function rememberSeen(id) {
+    state.seen.add(id);
+    while (state.seen.size > SEEN_MAX) state.seen.delete(state.seen.values().next().value);
+  }
 
   function clearQueue() { state.queue.length = 0; state.queueLength = 0; }
   function setStageLamps(slotsLit) {
@@ -320,6 +335,7 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
     const src = state.source;
     state.mode = mode;
     state.stale = false;
+    state.lampDrift = false;
     state.events = [];
     state.idleText = '';
     state.message = '';
@@ -335,7 +351,7 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
       from: Number.isFinite(Number(replay.from)) ? Number(replay.from) : null,
       to: Number.isFinite(Number(replay.to)) ? Number(replay.to) : null,
       playhead: Number.isFinite(Number(replay.playhead)) ? Number(replay.playhead) : (Number.isFinite(Number(replay.to)) ? Number(replay.to) : null),
-      playing: !!replay.playing, loading: !!replay.loading, error: !!replay.error,
+      playing: !!replay.playing, loading: !!replay.loading, error: !!replay.error, speed: Number(replay.speed) || 60,
     };
     state.replay = rp;
 
@@ -383,10 +399,14 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
         const lampState = buildLampState({ source: 'live', fleet });
         state.lampsActive = lampState.active; state.slots = lampState.slots;
         state.litCount = lampState.litCount; state.workingCount = lampState.workingCount;
+        state.lampDrift = !!lampState.lampDrift;
         state.lamps = lampState.slots.map((s) => !!s.lit);
         const events = extractLiveEvents(fleet, nowSec, LIVE_WINDOW_S);
         state.events = events;
-        for (const ev of events) { if (!state.seen.has(ev.id)) { state.seen.add(ev.id); enqueue(ev); } }
+        // Bound seen to the current live window; ids that fall out can never re-enter it.
+        const activeIds = new Set(events.map((e) => e.id));
+        for (const id of state.seen) if (!activeIds.has(id)) state.seen.delete(id);
+        for (const ev of events) { if (!state.seen.has(ev.id)) { rememberSeen(ev.id); enqueue(ev); } }
         state.seenCount = state.seen.size;
         state.lanes = tickerLanes(events, TICKER_ROWS_PER_LANE);
         const anyRows = state.lanes.some((l) => l.rows.length);
@@ -453,13 +473,13 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
         // or a backwards seek, inspect the short pre-roll window ending at the playhead.
         if (replayMark == null) {
           replayMark = playhead;
-          for (const ev of all) if (ev.ts > playhead - 8 && ev.ts <= playhead) { state.seen.add(ev.id); enqueue(ev); }
+          for (const ev of all) if (ev.ts > playhead - 8 && ev.ts <= playhead) { rememberSeen(ev.id); enqueue(ev); }
         } else if (playhead > replayMark + 0.01) {
-          for (const ev of all) if (ev.ts > replayMark && ev.ts <= playhead) { if (!state.seen.has(ev.id)) { state.seen.add(ev.id); enqueue(ev); } }
+          for (const ev of all) if (ev.ts > replayMark && ev.ts <= playhead) { if (!state.seen.has(ev.id)) { rememberSeen(ev.id); enqueue(ev); } }
           replayMark = playhead;
         } else if (playhead < replayMark - 0.5) {
           clearDrones();
-          for (const ev of all) if (ev.ts > playhead - 8 && ev.ts <= playhead) { state.seen.add(ev.id); enqueue(ev); }
+          for (const ev of all) if (ev.ts > playhead - 8 && ev.ts <= playhead) { rememberSeen(ev.id); enqueue(ev); }
           replayMark = playhead;
         }
         setStageLamps(state.lamps);
@@ -507,7 +527,7 @@ export function createLiveController({ getContext, stage, onChange = () => {}, n
   function snapshot() {
     return {
       source: state.source, status: state.status, label: state.label, stale: state.stale, mode: state.mode,
-      lamps: state.lamps.slice(), lampsActive: state.lampsActive, litCount: state.litCount, workingCount: state.workingCount,
+      lamps: state.lamps.slice(), lampsActive: state.lampsActive, litCount: state.litCount, workingCount: state.workingCount, lampDrift: state.lampDrift,
       slots: state.slots.map((s) => ({ ...s })), events: state.events.map((e) => ({ id: e.id, ts: e.ts, clock: e.clock, room: e.room, roomLabel: e.roomLabel, seatId: e.seatId, seatName: e.seatName, tool: e.tool, kind: e.kind, station: e.station, source: e.source })),
       lanes: state.lanes.map((l) => ({ key: l.key, label: l.label, name: l.name, rows: l.rows.map((r) => ({ ...r })) })),
       idleText: state.idleText, message: state.message,

@@ -20,6 +20,7 @@ import { createSkyBoard } from './skyboard.js';
 import { createOpsConsole } from './opsconsole.js';
 import { createPalette } from './palette.js';
 import { createLiveController, LIVE_ROOMS, ROOM_ORDER, TOTAL_LAMPS, STATION_LABEL } from './livewire.js';
+import { tallyBoardData } from './tally.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -43,7 +44,7 @@ const dom = {
   inspector: $('#inspector'), inspectorKicker: $('#inspector-kicker'), inspectorBadge: $('#inspector-badge'), inspectorBody: $('#inspector-body'),
   indexPanel: $('#index-panel'),
   viewStrip: $('#view-strip'), btnFx: $('#btn-fx'), clockTime: $('#clock-time'), clockDate: $('#clock-date'),
-  pillSource: $('#pill-source'), pillBays: $('#pill-bays'), pillRunning: $('#pill-running'), pillCity: $('#pill-city'), pillTokens: $('#pill-tokens'), pillGate: $('#pill-gate'),
+  pillSource: $('#pill-source'), pillCity: $('#pill-city'),
   opsDock: $('#ops-dock'), wcDay: $('#wc-day'), wcSolar: $('#wc-solar'), wcCycle: $('#wc-cycle'), wcPeriod: $('#wc-period'),
   dockCity: $('#dock-city'), dockEnv: $('#dock-env'), btnReset: $('#btn-reset'),
   btnFlow: $('#btn-flow'), btnPipeline: $('#btn-pipeline'), dockPipeline: $('#dock-pipeline'), dockPipelineSub: $('#dock-pipeline-sub'),
@@ -55,7 +56,7 @@ const dom = {
   liveLayer: $('#live-layer'), livePanel: $('#live-panel'), sourceButtons: $$('#live-layer .source-switch [data-source]'),
   sourceCurrent: $('#source-current'), sourceState: $('#source-state'), sourceSim: $('#source-sim'), sourceLamps: $('#source-lamps'), sourceWorking: $('#source-working'), sourceReplayNote: $('#source-replay-note'), sourceWatermark: $('#source-watermark'),
   liveStateLabel: $('#live-state-label'), liveStale: $('#live-stale'), liveIdle: $('#live-idle'), liveMessage: $('#live-message'), wireLanes: $('#wire-lanes'),
-  replayDvr: $('#replay-dvr'), dvrRangeBtns: $$('#replay-dvr [data-dvr-range]'), dvrPlay: $('#dvr-play'), dvrScrub: $('#dvr-scrub'), dvrTime: $('#dvr-time'), dvrDisabled: $('#dvr-disabled'),
+  replayDvr: $('#replay-dvr'), dvrRangeBtns: $$('#replay-dvr [data-dvr-range]'), dvrPlay: $('#dvr-play'), dvrSpeed: $('#dvr-speed'), dvrJump: $('#dvr-jump'), dvrScrub: $('#dvr-scrub'), dvrTime: $('#dvr-time'), dvrDisabled: $('#dvr-disabled'),
 };
 
 const REAL_OPS_TABS = ['overview', 'guardrails', 'gates', 'tokens', 'schedule', 'evals', 'missions', 'trace'];
@@ -2992,6 +2993,24 @@ function toggleLiveReplayPlay() {
   try { const playing = ro.toggleReplayPlaying?.(); state.live?.refresh?.(); return !!playing; } catch { return false; }
 }
 
+const REPLAY_SPEEDS_UI = [1, 10, 60, 600];
+function setLiveReplaySpeed(n) {
+  const ro = state.realops;
+  if (!ro || ro.state?.mode !== 'live') return false;
+  try { const out = ro.setReplaySpeed?.(Number(n)); state.live?.refresh?.(); return out; } catch { return false; }
+}
+
+function cycleLiveReplaySpeed() {
+  const cur = Number(state.realops?.state?.replay?.speed) || 60;
+  const idx = REPLAY_SPEEDS_UI.indexOf(cur);
+  const next = REPLAY_SPEEDS_UI[(idx + 1 + REPLAY_SPEEDS_UI.length) % REPLAY_SPEEDS_UI.length];
+  return setLiveReplaySpeed(next);
+}
+
+function jumpToLiveFromReplay() {
+  return setLiveSource('live');
+}
+
 function scrubLiveReplay(value) {
   const ro = state.realops;
   if (!ro || ro.state?.mode !== 'live') return false;
@@ -3011,6 +3030,11 @@ function setLiveSource(src) {
   const ok = state.live ? state.live.setSource(want) : false;
   if (ok) {
     state.liveSource = want;
+    try {
+      const u = new URL(location.href);
+      if (want === 'sim') u.searchParams.delete('source'); else u.searchParams.set('source', want);
+      history.replaceState(null, '', u);
+    } catch { /* noop: URL persistence is best-effort */ }
     renderLiveUi(state.live.snapshot());
     if (want === 'replay') ensureReplayLoaded();
     if (window.innerWidth <= 900) setPocket(want === 'sim' ? 'city' : 'wire');
@@ -3042,6 +3066,8 @@ function onDvrClick(ev) {
   if (!btn) return;
   if (btn.dataset.dvrRange) { setLiveReplayRange(Number(btn.dataset.dvrRange)); return; }
   if (btn.id === 'dvr-play') toggleLiveReplayPlay();
+  else if (btn.id === 'dvr-speed') cycleLiveReplaySpeed();
+  else if (btn.id === 'dvr-jump') jumpToLiveFromReplay();
 }
 
 function onDvrScrub() {
@@ -3049,23 +3075,45 @@ function onDvrScrub() {
   scrubLiveReplay(Number(dom.dvrScrub.value));
 }
 
-function updateTallyBoard() {
+function updateTallyBoard(snap) {
   const st = state.stage;
   if (!st?.setTally) return;
+  const source = state.liveSource || 'sim';
   const mode = state.realops?.state?.mode || state.data?.mode || 'offline';
-  const f = fleetSnapshot(); const c = f.counts || {};
-  if (mode === 'offline') {
-    st.setTally({ label: 'FLEET OFFLINE', cells: [['LIVE', 'OFF'], ['SEATS', '—'], ['WORKING', '—'], ['REPLAY', '—']] });
-  } else if (mode === 'snapshot') {
-    st.setTally({ label: 'SNAPSHOT · NOT LIVE', cells: [['WORKING', `${c.working ?? '—'}/${c.seats ?? '—'}`], ['SESSIONS', c.sessions ?? '—'], ['TOKENS', fmtCompact(c.tokens ?? 0)], ['GATES', c.pendingGates ?? '—']] });
-  } else {
-    st.setTally({ label: 'REAL LEDGER · READ-ONLY', cells: [['WORKING', `${c.working ?? '—'}/${c.seats ?? '—'}`], ['SESSIONS', c.sessions ?? '—'], ['TOKENS', fmtCompact(c.tokens ?? 0)], ['GATES', c.pendingGates ?? '—']] });
+  const liveSnap = snap || (state.live ? state.live.snapshot() : null);
+  const data = tallyBoardData({
+    source, mode,
+    counts: fleetSnapshot().counts || {},
+    replay: liveSnap?.replay || {},
+    replayStatus: liveSnap?.status || '',
+    lanes: liveSnap?.lanes || [],
+    simRunning: !!modelState()?.pipeline?.running,
+    compact: fmtCompact,
+  });
+  state.tally = data;
+  st.setTally(data);
+  try { syncPocketNote(); } catch { /* noop */ }
+}
+
+function syncPocketNote() {
+  if (!dom.pocketNote) return;
+  if (window.innerWidth > 900) { dom.pocketNote.hidden = true; return; }
+  let text = ''; let show = false;
+  if (state.pocket === 'city' && state.tally) {
+    const t = state.tally;
+    text = `TALLY · ${t.label} — ${t.cells.map((c) => `${c[0]} ${c[1]}`).join(' · ')}`;
+    show = true;
+  } else if (state.pocket === 'wire' && state.liveSource === 'sim') {
+    text = 'SIM source · no live layer — choose LIVE or REPLAY for Live Wire.';
+    show = true;
   }
+  dom.pocketNote.hidden = !show;
+  if (show) setText(dom.pocketNote, text);
 }
 
 function renderLiveUi(snap) {
   if (!snap || !dom.liveLayer) return;
-  try { updateTallyBoard(); } catch { /* tally is cosmetic ledger; never break live UI */ }
+  try { updateTallyBoard(snap); } catch { /* tally is cosmetic ledger; never break live UI */ }
   const mode = state.realops?.state?.mode || state.data?.mode || 'offline';
   const replayAllowed = mode === 'live';
   dom.liveLayer.dataset.source = snap.source;
@@ -3076,6 +3124,7 @@ function renderLiveUi(snap) {
     const active = src === snap.source;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
     const disabled = src === 'replay' && !replayAllowed;
     btn.disabled = disabled;
     btn.title = disabled
@@ -3083,13 +3132,13 @@ function renderLiveUi(snap) {
       : `Switch truth source to ${String(src).toUpperCase()}`;
   }
   setText(dom.sourceCurrent, String(snap.source || 'sim').toUpperCase());
-  setText(dom.sourceState, snap.label || '');
+  setText(dom.sourceState, String(snap.label || '').replace(/^(SIM|LIVE|REPLAY)\s*·\s*/, ''));
   const simRunning = !!modelState()?.pipeline?.running;
   setText(dom.sourceSim, `SIM FORGE · ${simRunning ? 'RUNNING' : 'PAUSED'}`);
   if (snap.source === 'live') {
     if (snap.status === 'offline') { setText(dom.sourceLamps, 'SEAT LAMPS 0 / 18'); setText(dom.sourceWorking, 'FLEET OFFLINE'); }
     else if (snap.status === 'snapshot') { setText(dom.sourceLamps, 'SEAT LAMPS 0 / 18'); setText(dom.sourceWorking, 'SNAPSHOT · NOT LIVE'); }
-    else { setText(dom.sourceLamps, `SEAT LAMPS ${snap.litCount} / ${TOTAL_LAMPS}`); setText(dom.sourceWorking, `WORKING ${snap.workingCount == null ? '—' : snap.workingCount} / ${TOTAL_LAMPS}`); }
+    else { setText(dom.sourceLamps, `SEAT LAMPS ${snap.litCount} / ${TOTAL_LAMPS}`); setText(dom.sourceWorking, `WORKING ${snap.workingCount == null ? '—' : snap.workingCount} / ${TOTAL_LAMPS}${snap.lampDrift ? ` · ${snap.litCount} LAMPS` : ''}`); }
   } else if (snap.source === 'replay') {
     setText(dom.sourceLamps, `SEAT LAMPS ${snap.litCount} / ${TOTAL_LAMPS}`);
     setText(dom.sourceWorking, snap.replay?.enabled ? `REPLAY ACTIVE ${snap.litCount} / ${TOTAL_LAMPS}` : 'REPLAY —');
@@ -3114,7 +3163,7 @@ function renderLiveUi(snap) {
   const showLanes = (snap.source === 'live' && ['live', 'poll', 'stale'].includes(snap.status)) || (snap.source === 'replay' && !!snap.replay?.enabled);
   if (dom.wireLanes) dom.wireLanes.hidden = !showLanes;
   if (dom.liveIdle) { dom.liveIdle.hidden = !snap.idleText; setText(dom.liveIdle, snap.idleText || ''); }
-  if (dom.liveMessage) { dom.liveMessage.hidden = !snap.message; setText(dom.liveMessage, snap.message || ''); }
+  if (dom.liveMessage) { const msg = snap.message || (snap.lampDrift ? `LAMP DRIFT — API reports ${snap.workingCount} working, ${snap.litCount} seat lamps mapped` : ''); dom.liveMessage.hidden = !msg; setText(dom.liveMessage, msg || ''); }
   if (dom.replayDvr) {
     dom.replayDvr.hidden = snap.source !== 'replay';
     if (snap.source === 'replay') {
@@ -3125,6 +3174,8 @@ function renderLiveUi(snap) {
         btn.disabled = !rp.available || !!rp.loading;
       }
       if (dom.dvrPlay) { dom.dvrPlay.disabled = !rp.enabled; setText(dom.dvrPlay, rp.playing ? 'PAUSE' : 'PLAY'); }
+      if (dom.dvrSpeed) { dom.dvrSpeed.disabled = !rp.available || !!rp.loading; const sp = Number(rp.speed) || 60; setText(dom.dvrSpeed, `${sp}×`); dom.dvrSpeed.title = `Replay speed ${sp}×`; }
+      if (dom.dvrJump) { dom.dvrJump.disabled = !rp.available; }
       if (dom.dvrScrub) {
         dom.dvrScrub.disabled = !rp.enabled;
         if (rp.enabled && rp.from != null && rp.to != null && rp.to > rp.from) {
@@ -3174,6 +3225,7 @@ function setPocket(mode) {
   for (const b of $$('.pocket-tab')) {
     const on = b.dataset.pocket === want;
     b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
   }
   if (want === 'fleet') {
     dom.inspector?.classList.remove('is-open');
@@ -3182,17 +3234,28 @@ function setPocket(mode) {
     dom.indexPanel?.classList.remove('is-open');
     if (want === 'city') dom.inspector?.classList.remove('is-open');
   }
-  if (want === 'wire') {
-    dom.liveLayer?.classList.add('pocket-wire');
-    if (dom.pocketNote) {
-      if (state.liveSource === 'sim') { dom.pocketNote.hidden = false; dom.pocketNote.textContent = 'SIM source · no live layer — choose LIVE or REPLAY for Live Wire.'; }
-      else dom.pocketNote.hidden = true;
-    }
-  } else {
-    dom.liveLayer?.classList.remove('pocket-wire');
-    if (dom.pocketNote) dom.pocketNote.hidden = true;
-  }
+  if (want === 'wire') dom.liveLayer?.classList.add('pocket-wire');
+  else dom.liveLayer?.classList.remove('pocket-wire');
+  try { syncPocketNote(); } catch { /* noop */ }
   return want;
+}
+
+function bindTablistKeyboard(container, selector, activate, isDisabled = () => false) {
+  if (!container) return;
+  container.addEventListener('keydown', (ev) => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ev.key)) return;
+    const tabs = [...container.querySelectorAll(selector)].filter((t) => !isDisabled(t));
+    if (!tabs.length) return;
+    const cur = tabs.indexOf(document.activeElement);
+    let next = cur < 0 ? 0 : cur;
+    if (ev.key === 'Home') next = 0;
+    else if (ev.key === 'End') next = tabs.length - 1;
+    else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') next = (cur + 1 + tabs.length) % tabs.length;
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') next = (cur - 1 + tabs.length) % tabs.length;
+    ev.preventDefault();
+    const tab = tabs[next];
+    if (tab) { tab.focus(); try { activate(tab); } catch { /* noop */ } }
+  });
 }
 
 function initLiveLayer() {
@@ -3205,6 +3268,9 @@ function initLiveLayer() {
     });
     for (const btn of dom.sourceButtons || []) btn.addEventListener('click', () => setLiveSource(btn.dataset.source));
     for (const btn of $$('.pocket-tab')) btn.addEventListener('click', () => setPocket(btn.dataset.pocket));
+    bindTablistKeyboard(dom.liveLayer.querySelector('.source-switch'), '[role="tab"]', (b) => { if (!b.disabled) b.click(); }, (b) => !!b.disabled);
+    bindTablistKeyboard(dom.pocketTabs, '.pocket-tab', (b) => b.click());
+    window.addEventListener('resize', () => { try { syncPocketNote(); } catch { /* noop */ } });
     if (dom.wireLanes) dom.wireLanes.addEventListener('click', onLiveRowClick);
     if (dom.replayDvr) dom.replayDvr.addEventListener('click', onDvrClick);
     if (dom.dvrScrub) {
@@ -3219,7 +3285,6 @@ function initLiveLayer() {
     state.liveSource = ok ? initial : state.live.snapshot().source;
     if (ok && initial === 'replay') ensureReplayLoaded();
     renderLiveUi(state.live.snapshot());
-    updateTallyBoard();
     setPocket(state.liveSource === 'sim' ? 'city' : 'wire');
   } catch (err) {
     console.error('[foundry-city] live layer init failed', err);
@@ -3244,22 +3309,6 @@ function updateChrome() {
     dom.pillSource.dataset.transport = ro.transport || '';
     dom.pillSource.dataset.sse = ro.sse || '';
   }
-  const blockCount = state.blocks.length || 6;
-  const agentCount = state.crewDefs.length || 6;
-  if (offline) {
-    dom.pillBays.textContent = 'FLEET OFFLINE';
-    dom.pillRunning.textContent = 'NO LIVE FLEET DATA';
-    if (dom.pillTokens) dom.pillTokens.textContent = 'TOKENS —';
-    dom.pillGate.textContent = 'GATE —';
-  } else {
-    dom.pillBays.textContent = `${roomsList().length} ROOMS · ${totalSeats()} SEATS`;
-    dom.pillRunning.textContent = `${totalAvailable()} AVAILABLE · ${totalWorking()} WORKING`;
-    if (dom.pillTokens) dom.pillTokens.textContent = `${fmtInt(totalTokens())} TOKENS`;
-    const pg = pendingGate();
-    dom.pillGate.textContent = pg ? `${pg.id} PENDING` : (gates().length ? 'GATES CLEAR' : 'GATE —');
-    dom.pillGate.classList.toggle('is-clear', !pg && gates().length > 0);
-  }
-  if (offline) dom.pillGate.classList.remove('is-clear');
   if (dom.pillCity) dom.pillCity.textContent = 'CITY OPS · SIM';
   if (dom.systemsCount) dom.systemsCount.textContent = state.railTab === 'city'
     ? 'CITY OPS · SIM'
@@ -3310,6 +3359,35 @@ function pickEdgeAt(clientX, clientY) {
   }
 }
 
+function pickSourceLever(clientX, clientY) {
+  const g = state.stage?._parts?.sourceLeverGroup;
+  if (!g) return false;
+  setRay(clientX, clientY);
+  try { return raycaster.intersectObject(g, true).length > 0; } catch { return false; }
+}
+
+function sourceLeverScreenPoint() {
+  const g = state.stage?._parts?.sourceLeverGroup;
+  if (!g || !camera) return null;
+  try {
+    const v = new THREE.Vector3(0, 0.55, 0);
+    g.localToWorld(v); v.project(camera);
+    return { x: Math.round((v.x * 0.5 + 0.5) * window.innerWidth), y: Math.round((-v.y * 0.5 + 0.5) * window.innerHeight), z: v.z };
+  } catch { return null; }
+}
+
+function cycleLiveSource() {
+  const order = ['sim', 'live', 'replay'];
+  const cur = state.liveSource || 'sim';
+  const start = Math.max(0, order.indexOf(cur));
+  for (let i = 1; i <= order.length; i++) {
+    const want = order[(start + i) % order.length];
+    if (want === 'replay' && state.realops?.state?.mode !== 'live') continue;
+    if (setLiveSource(want)) return want;
+  }
+  return cur;
+}
+
 function tooltipTextFor(p) {
   const st = modelState();
   if (p.isCharacter) {
@@ -3343,6 +3421,7 @@ function bindPointer() {
     if (moved > 5) return;
     const skyHit = pickSkyAt(ev.clientX, ev.clientY);
     if (skyHit && handleSkyRegion(skyHit)) return;
+    if (pickSourceLever(ev.clientX, ev.clientY)) { cycleLiveSource(); return; }
     const edgeId = pickEdgeAt(ev.clientX, ev.clientY);
     if (edgeId) { selectEdge(edgeId); return; }
     handleCanvasPick(pickAt(ev.clientX, ev.clientY));
@@ -3354,6 +3433,14 @@ function bindPointer() {
       dom.tooltip.hidden = false;
       dom.tooltip.textContent = skyRegionLabel(skyHit);
       dom.tooltip.style.left = `${Math.min(window.innerWidth - 260, ev.clientX + 14)}px`;
+      dom.tooltip.style.top = `${Math.max(8, ev.clientY - 30)}px`;
+      dom.canvas.style.cursor = 'pointer';
+      return;
+    }
+    if (pickSourceLever(ev.clientX, ev.clientY)) {
+      dom.tooltip.hidden = false;
+      dom.tooltip.textContent = 'SOURCE LEVER · click to cycle SIM / LIVE / REPLAY';
+      dom.tooltip.style.left = `${Math.min(window.innerWidth - 280, ev.clientX + 14)}px`;
       dom.tooltip.style.top = `${Math.max(8, ev.clientY - 30)}px`;
       dom.canvas.style.cursor = 'pointer';
       return;
@@ -3641,8 +3728,11 @@ function buildPublicApi() {
     setIsolate: (on) => toggleIsolate(on),
     setTheme: (name) => applyStageTheme(name),
     setSource: (src) => setLiveSource(src),
+    cycleSource: () => cycleLiveSource(),
     liveRefresh: () => { try { updateChrome(); updateFleetPanel(); state.live?.refresh?.(); } catch { /* noop */ } return state.live ? state.live.snapshot() : null; },
     setLiveReplayRange: (range) => setLiveReplayRange(range),
+    setLiveReplaySpeed: (n) => setLiveReplaySpeed(n),
+    jumpToLive: () => jumpToLiveFromReplay(),
     toggleLiveReplayPlay: () => toggleLiveReplayPlay(),
     scrubLiveReplay: (value) => scrubLiveReplay(value),
     focusLiveEvent: (spec) => focusLiveEvent(spec || {}),
@@ -3672,6 +3762,7 @@ function buildPublicApi() {
     },
     skyboardRegionScreen,
     skyboardPickAt,
+    sourceLeverScreen: () => sourceLeverScreenPoint(),
     clickSkyRegion,
     handleSkyRegion,
     openSkyConsole,

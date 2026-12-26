@@ -14,7 +14,16 @@
     "preverify": "npm run build",
     "verify": "node scripts/verify.mjs",
     "compress": "gltf-pipeline -i model-src/foundry-city.raw.glb -o public/models/foundry-city.glb -d",
-    "audit:fleet": "node scripts/audit-fleet.mjs"
+    "audit:fleet": "node scripts/audit-fleet.mjs",
+    "audit:docs": "node scripts/audit-docs.mjs",
+    "audit:city": "node scripts/audit-city.mjs",
+    "audit:realops": "node scripts/audit-realops.mjs",
+    "audit:stage": "node scripts/audit-stage.mjs",
+    "audit:live": "node scripts/audit-live.mjs",
+    "audit:tally": "node scripts/audit-tally.mjs",
+    "audit:all": "npm run verify && npm run audit:stage && npm run audit:live && npm run audit:tally && npm run audit:docs",
+    "smoke": "node scripts/browser-smoke.mjs",
+    "perf": "node scripts/perf-probe.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.7.0",

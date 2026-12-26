@@ -7,14 +7,14 @@
 //   * a synthetic tool event lights one seat lamp column and dispatches one inspection drone
 //   * bursts coalesce and the queue is capped at 64; active drones are capped at 3
 //   * replay log events go through the same sanitizer and inspection queue
-//   * frozen counts remain 104 / 128 / 44 / 36 (runs npm run verify)
+//   * frozen counts remain 104 / 128 / 44 / 36 (runs verify without a build; CI builds first)
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   LIVE_ROOMS, ROOM_ORDER, TOTAL_LAMPS, MAX_ACTIVE_DRONES, MAX_QUEUE, COALESCE_WINDOW_S,
   sanitizeEvent, sanitizeToolName, stationForTool, seatRoster, buildLampState, extractLiveEvents,
-  extractReplayEvents, tickerLanes, replayStatusText, createLiveController,
+  extractReplayEvents, replayToolsFromSummary, tickerLanes, replayStatusText, createLiveController,
 } from '../src/livewire.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,11 +64,11 @@ function controllerWith(ctx, stage = fakeStage()) {
 check('rooms are Discovery / Build / Launch', ROOM_ORDER.join(',') === 'discovery,build,launch', ROOM_ORDER.join(','));
 check('18 lamp slots = 3 rooms x 6 seats', seatRoster(fullIdleFleet()).length === TOTAL_LAMPS, `slots ${seatRoster(fullIdleFleet()).length}`);
 const lampIndex = (room, seat) => ROOM_ORDER.indexOf(room) * 6 + seat;
-check('mapping read/search→core', stationForTool('read_file', 'discovery') === 'core' && stationForTool('search_files', 'discovery') === 'core');
-check('mapping web→comms', stationForTool('web_search', 'discovery') === 'comms');
-check('mapping terminal/exec→fab', stationForTool('terminal', 'build') === 'fab' && stationForTool('execute_code', 'build') === 'fab');
-check('mapping write/patch→depot', stationForTool('write_file', 'build') === 'depot' && stationForTool('patch', 'build') === 'depot');
-check('mapping verify→gate', stationForTool('verify', 'launch') === 'gate');
+check('mapping read/search→core in Discovery; Build read falls back to Fab', stationForTool('read_file', 'discovery') === 'core' && stationForTool('search_files', 'discovery') === 'core' && stationForTool('read_file', 'build') === 'fab');
+check('mapping web→comms in Discovery; Launch web falls back to Gate', stationForTool('web_search', 'discovery') === 'comms' && stationForTool('web_search', 'launch') === 'gate');
+check('mapping terminal/exec→fab in Build; Discovery terminal falls back to Core', stationForTool('terminal', 'build') === 'fab' && stationForTool('execute_code', 'build') === 'fab' && stationForTool('terminal', 'discovery') === 'core');
+check('mapping write/patch→depot in Launch; Build write/patch falls back to Fab', stationForTool('write_file', 'launch') === 'depot' && stationForTool('patch', 'launch') === 'depot' && stationForTool('write_file', 'build') === 'fab' && stationForTool('patch', 'build') === 'fab');
+check('mapping verify→gate in Launch; Build verify falls back to Fab', stationForTool('verify', 'launch') === 'gate' && stationForTool('verify', 'build') === 'fab');
 
 // ------------------------------------------------------------------ 2. idle = 0 lamps / 0 drones
 {
@@ -103,10 +103,13 @@ check('mapping verify→gate', stationForTool('verify', 'launch') === 'gate');
   ctl.setSource('live');
   const s = ctl.snapshot();
   check('working seat lights exactly its lamp', s.litCount === 1 && s.lamps[6] === true && s.lamps.filter(Boolean).length === 1, JSON.stringify(s.lamps.map((b, i) => b ? i : null).filter((x) => x !== null)));
-  check('working count equals API members[].working', s.workingCount === 1 && s.workingCount === fleet.counts.working);
+  const driftFleet = fleetFrom({ build: Array.from({ length: 7 }, (_, i) => ({ id: `d${i}`, name: `Drift ${i}`, working: true })) });
+  const driftCtl = controllerWith(ctxFor({ fleet: driftFleet })).ctl; driftCtl.setSource('live');
+  const ds = driftCtl.snapshot();
+  check('working count equals API members[].working (drift flagged when API 7 vs 6 lamps)', s.workingCount === 1 && s.workingCount === fleet.counts.working && s.lampDrift === false && ds.workingCount === 7 && ds.litCount === 6 && ds.lampDrift === true, `api working ${ds.workingCount}, lamps ${ds.litCount}, drift ${ds.lampDrift}`);
   check('stage lamp array matches controller lamps', stage.lamps[6] === true && stage.lamps.filter(Boolean).length === 1);
   check('ticker lane Build has the sanitized tool row', s.lanes.find((l) => l.key === 'build').rows.length === 1 && s.lanes.find((l) => l.key === 'build').rows[0].tool === 'read_file');
-  check('read_file routed to Core station in row', s.lanes.find((l) => l.key === 'build').rows[0]?.station === 'core');
+  check('read_file routed to Build primary Fab (room-pair guarded)', s.lanes.find((l) => l.key === 'build').rows[0]?.station === 'fab');
 }
 
 // ------------------------------------------------------------------ 4. synthetic event drives lamp + drone
@@ -194,7 +197,14 @@ check('mapping verify→gate', stationForTool('verify', 'launch') === 'gate');
   const { ctl } = controllerWith(ctxFor({ fleet }), stage);
   ctl.setSource('live');
   const s = ctl.snapshot();
-  check('queue capped at 64', ctl._queueForAudit().length <= MAX_QUEUE && s.queueLength <= MAX_QUEUE, `queue ${ctl._queueForAudit().length}`);
+  const manyTools = Array.from({ length: 300 }, (_, i) => ({ kind: 'tool', name: 'terminal', ts: BASE_S - i * 0.1 }));
+  const manyFleet = fleetFrom({ build: [{ id: 'atlas', name: 'Atlas', working: true, tools: manyTools }] });
+  const many = controllerWith(ctxFor({ fleet: manyFleet }));
+  many.ctl.setSource('live');
+  const seenLive = many.ctl.snapshot().seenCount;
+  many.setT(BASE_MS + 200000); many.ctl.refresh();
+  const seenExpired = many.ctl.snapshot().seenCount;
+  check('queue capped at 64', ctl._queueForAudit().length <= MAX_QUEUE && s.queueLength <= MAX_QUEUE && seenLive > 0 && seenLive <= 256 && seenExpired === 0, `queue ${ctl._queueForAudit().length}; seen ${seenLive}->${seenExpired}`);
   check('queue cap reports dropped events', s.stats.dropped > 0, `dropped ${s.stats.dropped}`);
 }
 {
@@ -233,11 +243,16 @@ check('mapping verify→gate', stationForTool('verify', 'launch') === 'gate');
   const s = ctl.snapshot();
   const rows = s.lanes.flatMap((l) => l.rows);
   check('replay: enabled only with API replay data', ok === true && s.replay.enabled === true && s.status === 'replay-paused' && s.replay.rangeLabel === '15m');
-  check('replay: turn.tools parsed to unique tool rows (terminal, read_file)', rows.length === 2 && rows.map((r) => r.tool).sort().join(',') === 'read_file,terminal', rows.map((r) => r.tool).join(','));
+  const pLine = replayToolsFromSummary('tools: read_file\nSECRET_NOTE_2');
+  const pDup = replayToolsFromSummary('tools: read_file, read_file, 9bad, a, patch');
+  const pCap = replayToolsFromSummary('tools: ' + Array.from({ length: 20 }, (_, i) => `t${i}`).join(', '));
+  const pLong = replayToolsFromSummary('tools: read_file ' + 'x'.repeat(4001));
+  const pNone = replayToolsFromSummary('message.user: SECRET_MESSAGE');
+  check('replay: turn.tools parsed to unique tool rows (terminal, read_file)', rows.length === 2 && rows.map((r) => r.tool).sort().join(',') === 'read_file,terminal' && pLine.join(',') === 'read_file' && pDup.join(',') === 'read_file,patch' && pCap.length === 12 && pLong.length === 0 && pNone.length === 0, rows.map((r) => r.tool).join(','));
   check('replay: raw summary/message never surfaces', !JSON.stringify(s).includes('SECRET') && !JSON.stringify(s).includes('/c/Users'), 'no raw markers');
   check('replay: lanes never exceed 8 rows', s.lanes.every((l) => l.rows.length <= 8));
   check('replay: active task lights the seat lamp in replay', s.lamps[lampIndex('launch', 1)] === true && s.litCount === 1, `lit ${s.litCount}, index ${lampIndex('launch', 1)}`);
-  check('replay: same inspection queue drives a drone from the log', stage.drones.length >= 1 && stage.drones.every((d) => ['fab', 'core'].includes(d.station)), stage.drones.map((d) => d.station).join(','));
+  check('replay: same inspection queue drives a drone to Launch primary Gate', stage.drones.length >= 1 && stage.drones.every((d) => d.station === 'gate'), stage.drones.map((d) => d.station).join(','));
   const tick = tickerLanes(ctl.snapshot().events, 8);
   check('replay: ticker lanes max 8 per lane', tick.every((l) => l.rows.length <= 8));
 }
@@ -260,10 +275,10 @@ check('mapping verify→gate', stationForTool('verify', 'launch') === 'gate');
 // ------------------------------------------------------------------ 10. frozen counts 104 / 128 / 44 / 36
 let verifyOut = '';
 try {
-  verifyOut = execSync('npm run verify', { cwd: ROOT, encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
+  verifyOut = execSync('node scripts/verify.mjs', { cwd: ROOT, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
 } catch (err) {
   verifyOut = String(err.stdout || '') + String(err.stderr || '');
-  check('npm run verify exits 0', false, err.message);
+  check('verify exits 0', false, err.message);
 }
 const lines = verifyOut.split(/\r?\n/);
 const topPass = lines.filter((l) => l.startsWith('PASS ')).length;

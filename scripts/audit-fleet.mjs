@@ -98,7 +98,7 @@ ok(!('vault_path' in (snap.monitor?.trace || {})), 'snapshot trace strips vault_
 
 // ---- 6. UI truth / placeholders / SIM-vs-REAL labels / crew runtime binding
 const html = read('index.html'); const mainJs = read('src/main.js'); const opsJs = read('src/opsconsole.js');
-ok(html.includes('id="pill-bays">FLEET —<') && html.includes('id="pill-running">SEATS —<') && html.includes('id="pill-tokens">TOKENS —<') && html.includes('id="pill-gate">GATE —<') && html.includes('id="pill-city">CITY OPS · SIM<'), 'index.html ships honest placeholders, not concrete fleet numbers');
+ok(html.includes('id="pill-source"') && html.includes('id="pill-city">CITY OPS · SIM<') && !/id="pill-(bays|running|tokens|gate)"/.test(html), 'index.html removes duplicated KPI cells; source/SIM placeholders only');
 ok(!/2,236,189|3 BAYS · 18 SEATS|6 AVAILABLE · 0 WORKING|6 BLOCKS · 6 OPERATORS|GATE-002 PENDING/.test(html), 'index.html carries no stale hardcoded KPI values');
 ok(/getFleet/.test(read('src/realops.js')) && /normalizeLiveRoom/.test(mainJs) && !/function normalizeLiveState/.test(mainJs), 'main.js uses shared normalizeLiveRoom (old lossy normalizer removed)');
 ok(/sim\s|SIM|realops\.getFleet|WHO IS WORKING NOW|data-real-working/.test(mainJs) && /WHO IS WORKING NOW · REAL FLEET/.test(mainJs) && /No seat is executing right now/.test(mainJs), 'Inspector Real Ops exposes real who-is-working-now state (incl. honest empty state)');
